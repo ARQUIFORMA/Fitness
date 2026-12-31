@@ -1,0 +1,64 @@
+:root {
+  --bg: #f4f5f7; --card: #fff; --text: #0b0d10; --muted: #4a5260; --line: #c6ccd6;
+  --accent: #c2f13c; --on-accent: #0b0d10; --series: #2b59d9; --bad: #b3261e; --ok: #1d6b34;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0b0d10; --card: #161a20; --text: #f5f7fa; --muted: #b3bbc8; --line: #38404d; --series: #8fb0ff; --bad: #ff8a80; --ok: #7ee2a0; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #0b0d10; --card: #161a20; --text: #f5f7fa; --muted: #b3bbc8; --line: #38404d; --series: #8fb0ff; --bad: #ff8a80; --ok: #7ee2a0; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 26px; margin: 4px 0; }
+h3 { font-size: 18px; margin: 0 0 8px; }
+main { max-width: 620px; margin: 0 auto; padding: 0 12px calc(150px + env(safe-area-inset-bottom)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.center { text-align: center; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.field { display: block; margin-bottom: 10px; }
+.field span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+input, select, textarea, button { font: inherit; color: inherit; min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); padding: 8px 12px; }
+input, select, textarea { width: 100%; }
+textarea { min-height: 80px; }
+input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0 10px 0 0; flex: none; }
+.check { display: flex; align-items: center; min-height: 44px; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; }
+button { cursor: pointer; font-weight: 600; margin: 4px 4px 0 0; }
+button:disabled { opacity: .5; }
+button.primary { display: block; width: 100%; min-height: 56px; background: var(--accent); color: var(--on-accent); border: 0; margin: 4px 0 8px; }
+button.huge { min-height: 120px; font-size: 28px; }
+button.danger { color: var(--bad); border-color: var(--bad); }
+button.icon { min-width: 48px; margin: 0; }
+:focus-visible { outline: 3px solid var(--series); outline-offset: 2px; }
+summary { cursor: pointer; padding: 10px 0; }
+.muted { color: var(--muted); }
+.hint { font-weight: 600; }
+.alerts { color: var(--bad); }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+li[data-status="pending"] { border-left: 4px solid var(--series); padding-left: 8px; }
+li[data-status="error"] { border-left: 4px solid var(--bad); padding-left: 8px; }
+.clock { font-size: 56px; font-variant-numeric: tabular-nums; margin: 0; }
+.clock.small { font-size: 40px; }
+.gbtn { display: flex; justify-content: center; min-height: 48px; }
+#sync { font-size: 14px; color: var(--muted); text-align: right; }
+#sync[data-state="synced"] { color: var(--ok); }
+#sync[data-state="error"], #sync[data-state="auth"] { color: var(--bad); }
+nav { position: fixed; inset: auto 0 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; border: 0; border-radius: 0; margin: 0; min-height: 60px; }
+nav button[aria-current="true"] { box-shadow: inset 0 4px 0 var(--series); color: var(--series); }
+#rest, #toast { position: fixed; left: 12px; right: 12px; max-width: 596px; margin: 0 auto; border-radius: 14px; z-index: 2; }
+#rest { bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--card); border: 2px solid var(--series); }
+#rest strong { flex: 1; font-size: 20px; font-variant-numeric: tabular-nums; }
+#rest button { margin: 0; }
+#toast { top: calc(56px + env(safe-area-inset-top)); background: var(--text); color: var(--bg); padding: 12px 16px; }
+svg { width: 100%; height: auto; }
+svg text { fill: var(--muted); font-size: 10px; }
+svg circle { fill: var(--muted); }
+svg polyline { fill: none; stroke: var(--series); }
+svg .ma7 { stroke-width: 3; }
+svg .ma14 { stroke-width: 1.5; stroke-dasharray: 5 3; }

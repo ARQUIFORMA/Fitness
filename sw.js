@@ -1,0 +1,33 @@
+// Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
+const CACHE = 'fitness-v1';
+const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js',
+  'js/views/login.js', 'js/views/gym.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js'];
+const PATHS = new Set(SHELL.map((p) => new URL(p, location.href).pathname));
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// Red primero (con 3 s de margen para el wifi malo del gimnasio) y caché como respaldo.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin || !PATHS.has(url.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(event.request, { signal: AbortSignal.timeout(3000) });
+      if (!response.ok) throw new Error(String(response.status));
+      await cache.put(url.pathname, response.clone());
+      return response;
+    } catch {
+      return (await cache.match(url.pathname)) ?? Response.error();
+    }
+  })());
+});

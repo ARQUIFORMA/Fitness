@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+
+/** Esquema único: define columnas de la hoja y validación de entrada. */
+final class Schema
+{
+    public const VERSION = 1;
+
+    public const COMMON = ['id', 'user_id', 'created_at_utc', 'updated_at_utc', 'synced_at_utc', 'source', 'external_id', 'schema_version', 'deleted'];
+
+    public const TABS = [
+        'users' => 'Users_Meta',
+        'sessions' => 'Sessions',
+        'sets' => 'Strength_Sets',
+        'splits' => 'Hyrox_Splits',
+        'body' => 'Body_Metrics',
+        'audit' => 'Audit_Log',
+    ];
+
+    public const SEGMENTS = ['run', 'transition', 'ski', 'sled_push', 'sled_pull', 'bbj', 'row', 'farmers', 'lunges', 'wallballs'];
+
+    // campo => [tipo, mín|máx|opciones, máx, obligatorio]
+    public const RULES = [
+        'users' => [
+            'email' => ['str', 254], 'name' => ['str', 80], 'consent_version' => ['str', 10], 'consent_at' => ['datetime'],
+            'goal' => ['enum', ['hyrox', 'recomposicion', 'fuerza', 'resistencia', 'salud']],
+            'days_week' => ['int', 1, 7], 'session_min' => ['int', 10, 300],
+            'equipment' => ['str', 100], 'injuries' => ['str', 500], 'unit' => ['enum', ['kg', 'lb']],
+        ],
+        'sessions' => [
+            'kind' => ['enum', ['gym', 'hyrox'], null, true], 'title' => ['str', 80],
+            'started_at_utc' => ['datetime', null, null, true], 'duration_s' => ['int', 0, 86400],
+            'rpe' => ['num', 1, 10], 'notes' => ['str', 500],
+        ],
+        'sets' => [
+            'session_id' => ['uuid', null, null, true], 'exercise' => ['str', 80, null, true],
+            'set_index' => ['int', 1, 100, true], 'reps' => ['int', 0, 500, true], 'weight_kg' => ['num', 0, 500, true],
+            'rpe' => ['num', 1, 10], 'rir' => ['int', 0, 10], 'rest_s' => ['int', 0, 3600],
+            'superset' => ['str', 8], 'setup_note' => ['str', 120], 'done_at_utc' => ['datetime', null, null, true],
+        ],
+        'splits' => [
+            'session_id' => ['uuid', null, null, true], 'seq' => ['int', 1, 64, true],
+            'segment' => ['enum', self::SEGMENTS, null, true], 'duration_ms' => ['int', 0, 7200000, true],
+        ],
+        'body' => [
+            'date' => ['date', null, null, true], 'weight_kg' => ['num', 30, 300, true], 'fat_pct' => ['num', 3, 60],
+            'waist_cm' => ['num', 30, 250], 'hip_cm' => ['num', 30, 250], 'neck_cm' => ['num', 15, 80],
+            'chest_cm' => ['num', 40, 250], 'arm_cm' => ['num', 10, 80], 'thigh_cm' => ['num', 20, 120],
+        ],
+        'audit' => ['action' => ['str', 30], 'result' => ['str', 30], 'ip_hash' => ['str', 32]],
+    ];
+
+    public static function columns(string $table): array
+    {
+        return array_merge(self::COMMON, array_keys(self::RULES[$table]));
+    }
+
+    public static function validate(string $table, array $data): array
+    {
+        $rules = self::RULES[$table];
+        $unknown = array_diff(array_keys($data), array_keys($rules), ['id', 'created_at_utc', 'updated_at_utc', 'deleted']);
+        if ($unknown) {
+            throw new InvalidArgumentException('Campos no permitidos');
+        }
+        $out = [
+            'id' => self::check('id', $data['id'] ?? null, ['uuid', null, null, true]),
+            'created_at_utc' => self::check('created_at_utc', $data['created_at_utc'] ?? null, ['datetime', null, null, true]),
+            'updated_at_utc' => self::check('updated_at_utc', $data['updated_at_utc'] ?? null, ['datetime', null, null, true]),
+            'deleted' => empty($data['deleted']) ? 0 : 1,
+        ];
+        foreach ($rules as $key => $rule) {
+            $out[$key] = self::check($key, $data[$key] ?? null, $rule);
+        }
+        return $out;
+    }
+
+    /** Actualización parcial: solo los campos permitidos presentes. */
+    public static function partial(string $table, array $data, array $allowed): array
+    {
+        if (array_diff(array_keys($data), $allowed)) {
+            throw new InvalidArgumentException('Campos no permitidos');
+        }
+        $out = [];
+        foreach ($data as $key => $value) {
+            $out[$key] = self::check($key, $value, self::RULES[$table][$key]);
+        }
+        return $out;
+    }
+
+    private static function check(string $key, mixed $v, array $rule): mixed
+    {
+        // $a y $b: mín/máx (int, num), longitud (str) u opciones (enum).
+        [$type, $a, $b, $required] = $rule + [1 => null, 2 => null, 3 => false];
+        if ($v === null || $v === '') {
+            if ($required) {
+                throw new InvalidArgumentException("Falta $key");
+            }
+            return '';
+        }
+        $ok = match ($type) {
+            'int' => is_int($v) && $v >= $a && $v <= $b,
+            'num' => (is_int($v) || is_float($v)) && is_finite((float) $v) && $v >= $a && $v <= $b,
+            'str' => is_string($v) && mb_check_encoding($v, 'UTF-8') && mb_strlen($v) <= $a,
+            'enum' => in_array($v, $a, true),
+            'uuid' => is_string($v) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $v) === 1,
+            'date' => is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]),
+            'datetime' => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/D', $v) === 1,
+        };
+        if (!$ok) {
+            throw new InvalidArgumentException("Valor no válido: $key");
+        }
+        return $v;
+    }
+
+    /** Anti inyección de fórmulas (también protege un CSV descargado desde la propia hoja). */
+    public static function escapeCell(mixed $v): mixed
+    {
+        return is_string($v) && $v !== '' && str_contains("=+-@\t\r\n'", $v[0]) ? "'" . $v : $v;
+    }
+
+    public static function unescapeCell(mixed $v): mixed
+    {
+        return is_string($v) && strlen($v) > 1 && $v[0] === "'" && str_contains("=+-@\t\r\n'", $v[1]) ? substr($v, 1) : $v;
+    }
+}

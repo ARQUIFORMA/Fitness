@@ -1,0 +1,5 @@
+fitness-private/
+service-account*.json
+config.php
+*.log
+__pycache__/
