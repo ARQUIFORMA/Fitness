@@ -1,5 +1,8 @@
 let csrf = '';
 
+// En GitHub Pages no hay servidor: demo sin login, con todo guardado solo en el dispositivo.
+export const DEMO = location.hostname.endsWith('.github.io');
+
 export class ApiError extends Error {
   constructor(status, message, retryAfter = 0) {
     super(message);
@@ -35,7 +38,7 @@ async function call(route, body, query = '') {
   return data;
 }
 
-export const api = {
+const serverApi = {
   session: () => call('session'),
   login: (credential) => call('login', { credential }),
   logout: () => call('logout', {}),
@@ -46,3 +49,17 @@ export const api = {
   export: () => call('export'),
   deleteAccount: (confirm) => call('delete_account', { confirm }),
 };
+
+const demoUser = () => JSON.parse(localStorage.getItem('fitness.user') ?? 'null')
+  ?? { id: 'demo', name: 'Demo', profile: {}, needsConsent: false };
+
+const demoApi = {
+  session: async () => ({ user: demoUser() }),
+  profile: async (changes) => ({ user: { ...demoUser(), profile: { ...demoUser().profile, ...changes } } }),
+  pull: async () => ({ records: {}, serverTime: '' }),
+  sync: async (records) => ({ results: records.map((r) => ({ id: r.data.id, status: 'ok' })) }),
+  deleteAccount: async () => ({}),
+};
+
+/** @type {any} */
+export const api = DEMO ? demoApi : serverApi;

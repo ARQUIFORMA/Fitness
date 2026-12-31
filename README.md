@@ -1,5 +1,7 @@
 # Fitness · Fase 1
 
+**Demo:** en GitHub Pages (`*.github.io`) arranca sin login y guarda los datos solo en el dispositivo; no se sincronizan ni pasan a la instalación de Hostinger.
+
 PWA para gimnasio, HYROX y peso corporal. Grupo cerrado por invitación. PHP en Hostinger + Google Sheets, sin dependencias ni paso de compilación.
 
 ## Despliegue

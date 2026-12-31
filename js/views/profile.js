@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, DEMO } from '../api.js';
 import { h, field, options, toast, download } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
 
@@ -36,9 +36,14 @@ export async function render(root, ctx) {
     }
   }
 
+  async function localData() {
+    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
+    return { profile: ctx.user.profile ?? {}, ...Object.fromEntries(tables) };
+  }
+
   async function exportData(kind) {
     try {
-      const data = await api.export();
+      const data = DEMO ? await localData() : await api.export();
       if (kind === 'json') download(`fitness-${localDate()}.json`, JSON.stringify(data, null, 2), 'application/json');
       else download(`fitness-${table.value}-${localDate()}.csv`, `\ufeff${toCsv(data[table.value])}`, 'text/csv');
       if (pending) toast('Ojo: lo pendiente de sincronizar no va incluido');
@@ -57,7 +62,10 @@ export async function render(root, ctx) {
       field('Unidad de peso', unit),
       h('button', { class: 'primary', id: 'save-profile' }, 'Guardar perfil')),
     h('section', { class: 'card' }, h('h3', {}, 'Apariencia'), field('Tema', theme)),
-    h('section', { class: 'card' },
+    DEMO ? h('section', { class: 'card' },
+      h('h3', {}, 'Demo'),
+      h('p', {}, 'Los datos se guardan solo en este móvil y no pasarán a la app definitiva. Exporta de vez en cuando.'))
+    : h('section', { class: 'card' },
       h('h3', {}, 'Sincronización'),
       h('p', {}, `${pending} pendientes · ${errors.length} con error`),
       errors.length > 0 && h('ul', { class: 'list' }, errors.map((r) => h('li', {},
@@ -69,9 +77,9 @@ export async function render(root, ctx) {
       h('button', { id: 'export-json', onclick: () => exportData('json') }, 'Exportar todo (JSON)'),
       field('Tabla', table),
       h('button', { onclick: () => exportData('csv') }, 'Exportar tabla (CSV)'),
-      h('button', { id: 'logout', onclick: ctx.logout }, 'Cerrar sesión'),
-      h('details', {}, h('summary', {}, 'Borrar mi cuenta'),
-        h('p', {}, 'Se eliminan todos tus datos de la hoja. No se puede deshacer. Escribe BORRAR.'),
+      !DEMO && h('button', { id: 'logout', onclick: ctx.logout }, 'Cerrar sesión'),
+      h('details', {}, h('summary', {}, DEMO ? 'Borrar los datos de este móvil' : 'Borrar mi cuenta'),
+        h('p', {}, `Se eliminan todos tus datos ${DEMO ? 'de este móvil' : 'de la hoja'}. No se puede deshacer. Escribe BORRAR.`),
         confirmText,
         h('button', { class: 'danger', onclick: async () => {
           if (confirmText.value !== 'BORRAR') return toast('Escribe BORRAR para confirmar');

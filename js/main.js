@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, DEMO } from './api.js';
 import { openStore } from './store.js';
 import { createSync } from './sync.js';
 import { h, toast } from './ui.js';
@@ -65,6 +65,7 @@ function onState(status) {
   const badge = $('sync');
   badge.dataset.state = errors.length ? 'error' : state;
   badge.textContent = errors.length ? `⚠ ${errors.length} con error`
+    : DEMO ? 'Demo · solo en este móvil'
     : state === 'offline' ? `Sin conexión · ${pending} pendientes`
     : state === 'auth' ? 'Vuelve a entrar'
     : pending ? `↑ ${pending} pendientes` : '✓ Sincronizado';

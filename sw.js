@@ -1,12 +1,12 @@
 // Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
-const CACHE = 'fitness-v1';
+const CACHE = 'fitness-v2';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js',
   'js/views/login.js', 'js/views/gym.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js'];
 const PATHS = new Set(SHELL.map((p) => new URL(p, location.href).pathname));
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((p) => new Request(p, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const response = await fetch(event.request, { signal: AbortSignal.timeout(3000) });
+      const response = await fetch(event.request, { cache: 'no-cache', signal: AbortSignal.timeout(3000) });
       if (!response.ok) throw new Error(String(response.status));
       await cache.put(url.pathname, response.clone());
       return response;
