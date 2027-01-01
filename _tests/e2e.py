@@ -608,6 +608,13 @@ try:
         expect(page.locator("#toast")).to_contain_text("Guardado")
         synced(page)
         assert any(r.get("fat_pct") == 16.5 and r.get("neck_cm") == 38 for r in rows("Body_Metrics")), rows("Body_Metrics")
+        nav(page, "progress"); tab(page, "weight")
+        expect(page.locator("#tape")).to_contain_text("38 cm")
+        page.click("summary"); page.fill("#chest_cm", "101")
+        nav(page, "home"); nav(page, "progress")
+        expect(page.locator("#chest_cm")).to_have_value("101")  # escrito y sin guardar: no se pierde
+        page.fill("#chest_cm", "")
+        shot(page, "23b-medidas", full=True)
         nav(page, "home")
         page.click("#free")
         add_exercise(page, "Sentadilla")

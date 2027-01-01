@@ -34,11 +34,18 @@ export async function render(root, ctx) {
   const rows = (await ctx.list('body')).sort((a, b) => a.date.localeCompare(b.date));
   const last = (key) => [...rows].reverse().find((r) => r[key])?.[key] ?? '';
   const sex = h('select', { id: 'fat-sex', value: p.sex || 'h', onchange: () => paint() }, options([['h', 'Hombre'], ['m', 'Mujer']]));
-  const input = (id, value) => h('input', { id, inputmode: 'decimal', autocomplete: 'off', value: value === '' ? '' : String(value), oninput: () => calc() });
+  const input = (id, value) => h('input', { id, inputmode: 'decimal', autocomplete: 'off', value: value === '' ? '' : String(value), oninput: () => { keepDraft(); calc(); } });
+  // Lo escrito se conserva aunque no se pueda guardar todavía.
+  const draft = ctx.load('medidas') ?? {};
   const height = input('fat-height', p.height_cm ?? '');
-  const neck = input('fat-neck', last('neck_cm'));
-  const waist = input('fat-waist', last('waist_cm'));
-  const hip = input('fat-hip', last('hip_cm'));
+  const neck = input('fat-neck', draft.neck_cm ?? last('neck_cm'));
+  const waist = input('fat-waist', draft.waist_cm ?? last('waist_cm'));
+  const hip = input('fat-hip', draft.hip_cm ?? last('hip_cm'));
+  /** @param {Record<string, string>} typed medidas a conservar; las vacías se olvidan */
+  function keepDraft(typed = { neck_cm: neck.value, waist_cm: waist.value, hip_cm: hip.value }) {
+    const all = Object.entries({ ...ctx.load('medidas'), ...typed }).filter(([, v]) => String(v).trim());
+    ctx.keep('medidas', all.length ? Object.fromEntries(all) : null);
+  }
   const kg = last('weight_kg');
   const weight = input('fat-weight', kg === '' ? '' : fromKg(kg, unit));
   const hipField = field('Cadera (cm)', hip);
@@ -97,6 +104,7 @@ export async function render(root, ctx) {
       ...existing, date: today, weight_kg: bodyKg, fat_pct: result, neck_cm: parseNum(neck.value), waist_cm: parseNum(waist.value),
       ...(sex.value === 'm' && { hip_cm: parseNum(hip.value) }),
     });
+    keepDraft({ neck_cm: '', waist_cm: '', hip_cm: '' });
     toast('Guardado en tu peso de hoy');
     ctx.go('progress', { tab: 'weight' });
   }

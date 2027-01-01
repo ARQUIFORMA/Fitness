@@ -1,5 +1,5 @@
 import { add, h, field, options, toast, lineChart, row, iconButton, shortDate, stat, num } from '../ui.js';
-import { movingAverage, weightCheck, localDate, fromKg, toKg, parseNum, autoFat, nutritionTargets } from '../logic.js';
+import { movingAverage, weightCheck, localDate, fromKg, toKg, parseNum, autoFat, fatProblem, nutritionTargets } from '../logic.js';
 import { silhouette } from './bodyfat.js';
 import { saveProfile } from './profile.js';
 import { why } from '../science.js';
@@ -20,7 +20,13 @@ export async function render(root, ctx) {
   const date = h('input', { type: 'date', id: 'date', value: localDate(), max: localDate() });
   const weight = h('input', { id: 'bw', inputmode: 'decimal', autocomplete: 'off' });
   const fat = h('input', { id: 'fat', inputmode: 'decimal', autocomplete: 'off' });
-  const perimeters = Object.fromEntries(Object.keys(PERIMETERS).map((k) => [k, h('input', { id: k, inputmode: 'decimal', autocomplete: 'off' })]));
+  // Lo escrito y no guardado no se pierde al cambiar de pantalla ni al actualizarse la app.
+  const draft = ctx.load('medidas') ?? {};
+  const perimeters = Object.fromEntries(Object.keys(PERIMETERS).map((k) => [k, h('input', { id: k, inputmode: 'decimal', autocomplete: 'off', value: draft[k] ?? '' })]));
+  const keepDraft = () => {
+    const typed = Object.entries(perimeters).filter(([, i]) => i.value.trim()).map(([k, i]) => [k, i.value.trim()]);
+    ctx.keep('medidas', typed.length ? Object.fromEntries(typed) : null);
+  };
 
   // Lo que hace falta para calcularlo solo y aún no está en el perfil, se pide aquí una vez.
   const p = ctx.user.profile ?? {};
@@ -34,7 +40,8 @@ export async function render(root, ctx) {
 
   // Resultados al momento, con lo escrito o con el último peso guardado.
   const auto = h('div', { id: 'auto-body', 'aria-live': 'polite' });
-  const lastOf = (key) => [...rows].reverse().find((r) => r[key])?.[key];
+  const lastRow = (key) => [...rows].reverse().find((r) => r[key]);
+  const lastOf = (key) => lastRow(key)?.[key];
   const value = (key) => (perimeters[key].value.trim() ? parseNum(perimeters[key].value) : lastOf(key));
   function calc() {
     const profile = { ...p, ...missing() };
@@ -72,12 +79,16 @@ export async function render(root, ctx) {
     // Un registro por día: si ya existe, se actualiza conservando lo que no cambies.
     const { _status, ...existing } = rows.find((r) => r.date === date.value) ?? {};
     const record = { ...existing, date: date.value, weight_kg: kg, ...extra };
+    const who = { ...p, ...missing() };
+    const bad = (extra.neck_cm || extra.waist_cm) && fatProblem(who.sex, who.height_cm, record.neck_cm, record.waist_cm, record.hip_cm);
+    if (bad && !bad.startsWith('Rellena')) return toast(bad);
     const extras = missing();
     if (Object.keys(extras).length) await saveProfile(ctx, extras).catch(() => toast('El perfil se guardará cuando haya conexión'));
     // Solo se guarda como grasa lo medido con cinta o lo que escribas; la estimación por peso se recalcula.
     const measured = autoFat({ ...ctx.user.profile, ...extras }, record);
     if (measured?.how === 'cinta' && !('fat_pct' in extra)) record.fat_pct = measured.pct;
     await ctx.save('body', record);
+    ctx.keep('medidas', null);
     toast('Peso guardado');
     ctx.render();
   }
@@ -97,15 +108,21 @@ export async function render(root, ctx) {
     return h('label', { class: 'field' }, h('span', {}, label), h('small', { class: 'how' }, where), perimeters[key]);
   };
 
+  const tape = Object.entries(PERIMETERS).flatMap(([key, [label]]) => {
+    const r = lastRow(key);
+    return r ? [row({ title: label, detail: shortDate(r.date), right: h('strong', {}, `${num(r[key], 1)} cm`) })] : [];
+  });
+
   add(root,
-    h('form', { class: 'block', onsubmit: save, oninput: calc },
+    h('form', { class: 'block', onsubmit: save, oninput: () => { keepDraft(); calc(); } },
       h('div', { class: 'grid' }, field('Fecha', date), field(`Peso (${unit})`, weight),
         sex && field('Sexo', sex), born && field('Año de nacimiento', born), height && field('Altura (cm)', height)),
       auto,
-      h('details', {}, h('summary', {}, 'Medidas con cinta (opcional): dónde medir'),
+      h('details', { open: Object.keys(draft).length > 0 }, h('summary', {}, 'Medidas con cinta (opcional): dónde medir'),
         h('p', { class: 'muted small' }, 'Cinta sobre la piel sin apretar, por la mañana. Mide siempre en el mismo sitio.'),
         figure, Object.entries(PERIMETERS).map(measure), field('% grasa, si ya lo sabes', fat)),
       h('button', { class: 'primary', id: 'save-body' }, 'Guardar peso')),
+    tape.length > 0 && h('section', {}, h('h3', {}, 'Tus medidas guardadas'), h('ul', { class: 'list', id: 'tape' }, tape)),
     h('section', { class: 'block' },
       h('h3', {}, 'Tendencia'),
       points.length > 1

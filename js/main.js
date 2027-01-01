@@ -62,7 +62,7 @@ const ctx = {
   async forget() {
     await ctx.store.wipe();
     localStorage.removeItem(CACHE_KEY);
-    for (const name of ['hyrox', 'workout', 'gps', 'checklist']) ctx.keep(name, null);
+    for (const name of ['hyrox', 'workout', 'gps', 'checklist', 'medidas']) ctx.keep(name, null);
     location.reload();
   },
 };
