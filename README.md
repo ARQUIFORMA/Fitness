@@ -76,6 +76,7 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **En directo:** serie hecha, incompleta o saltada con su motivo (molestia, tiempo, no llego…), repeticiones en reserva, calentamiento, superseries, cambiar o saltar un ejercicio y esfuerzo y notas al terminar.
 - **Marcas y objetivos:** máximos y tiempos a mano o desde tus entrenos, qué peso ponerte según busques fuerza, músculo, potencia o resistencia, y plan semanal hacia tu meta (fuerza, repeticiones, aguante, correr, nadar, bici y remo). Las marcas usan tu mejor resultado; los planes se recalculan con él.
 - **En qué se basa:** los consejos enlazan sus estudios (`js/science.js`); lo que es criterio de entrenador se dice como tal.
+- **Tutoriales:** figura animada de 10 ejercicios y de la carrera (cómo hacerlo, error común y tu vídeo a cámara lenta para compararte; el vídeo no sale del móvil) y grasa corporal con cinta métrica.
 - **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas.
 - **En casa y HYROX:** circuitos guiados por voz, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
@@ -101,6 +102,7 @@ Riesgo conocido: en iPhone, la ventana de Google puede no volver a la app instal
 - El GPS solo graba con la pantalla encendida; no hay Apple Watch ni Apple Health.
 - El código de barras se escribe, no se escanea. No se importan ficheros FIT.
 - iPhone: la web no vibra y el aviso de descanso no suena con la pantalla bloqueada.
+- Las figuras y los errores de técnica son pautas habituales de entrenador dibujadas a mano, no una valoración de tu postura. La grasa con cinta es una estimación (puede desviarse varios puntos).
 - Los planes son orientativos: se basan en reglas generales, no sustituyen a un entrenador ni a un médico.
 - El cifrado local protege datos en reposo, no frente a XSS ni a un móvil desbloqueado.
 - Cada sincronización lee la pestaña entera: bien para 10 personas; con decenas de miles de filas irá lento (se cambia `Repo.php` por MySQL).
@@ -108,4 +110,4 @@ Riesgo conocido: en iPhone, la ventana de Google puede no volver a la app instal
 
 ## Pendiente
 
-Tutoriales con figuras, guía para medir la grasa, análisis de técnica con vídeo, foto de la comida con IA, importar FIT, datos propios de natación y bici (SWOLF, potencia), control de carga (ACWR), modo entrenador de solo lectura y recordatorios.
+Análisis automático de técnica con vídeo, foto de la comida con IA, importar FIT, datos propios de natación y bici (SWOLF, potencia), control de carga (ACWR), modo entrenador de solo lectura y recordatorios.

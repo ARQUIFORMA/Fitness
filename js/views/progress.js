@@ -90,6 +90,7 @@ async function muscles(root, ctx) {
 }
 
 async function weight(root, ctx) {
+  add(root, h('button', { class: 'wide', id: 'measure-fat', onclick: () => ctx.go('bodyfat') }, 'Medir mi grasa corporal'));
   const box = h('div', { class: 'view' });
   add(root, box);
   await (await import('./body.js')).render(box, ctx);

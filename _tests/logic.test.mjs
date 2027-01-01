@@ -281,3 +281,9 @@ test('bici y remo tienen plan; un tiempo imposible se rechaza', () => {
   assert.equal(M.plausibleTime('Nadar crol', 200, 186), true);
   assert.equal(M.plausibleTime('Correr', 5000, 24.3), false);
 });
+
+test('grasa corporal por perímetros', () => {
+  assert.equal(L.navyFat('h', 178, 38, 85), 16.5);
+  assert.equal(L.navyFat('m', 165, 32, 70, 95), 25.1);
+  assert.ok(Number.isNaN(L.navyFat('h', 178, 40, 39)));
+});

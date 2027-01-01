@@ -50,6 +50,15 @@ export function fmtMark(s) {
   return `${m}:${rest < 10 ? '0' : ''}${String(rest).replace('.', ',')}`;
 }
 
+/** % de grasa por perímetros (método de la Marina de EE. UU., Hodgdon y Beckett), medidas en cm. */
+export function navyFat(sex, height, neck, waist, hip) {
+  const girth = sex === 'm' ? waist + hip - neck : waist - neck;
+  if (!(girth > 0 && height > 0)) return NaN;
+  const inches = (cm) => Math.log10(cm / 2.54);
+  const pct = sex === 'm' ? 163.205 * inches(girth) - 97.684 * inches(height) - 78.387 : 86.01 * inches(girth) - 70.041 * inches(height) + 36.76;
+  return Math.round(pct * 10) / 10;
+}
+
 /** 1RM estimado (Epley). Por encima de 12 reps efectivas no es fiable. */
 export function e1rm(weight, reps, rir = 0) {
   const r = reps + (Number.isFinite(rir) ? rir : 0);

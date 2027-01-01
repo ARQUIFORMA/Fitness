@@ -102,6 +102,19 @@ def shot(page, name, full=False):
     page.screenshot(path=str(SHOTS / f"{name}.png"), full_page=full)
 
 
+def clip(page):
+    """Vídeo de medio segundo grabado en el propio navegador."""
+    return bytes(page.evaluate("""async () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+      const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' }), parts = [];
+      rec.ondataavailable = (e) => parts.push(e.data);
+      rec.start();
+      for (let i = 0; i < 10; i++) { c.getContext('2d').fillRect(i, i, 8, 8); await new Promise((r) => setTimeout(r, 50)); }
+      await new Promise((r) => { rec.onstop = r; rec.stop(); });
+      return Array.from(new Uint8Array(await new Blob(parts).arrayBuffer()));
+    }"""))
+
+
 def gpx():
     start = datetime.datetime(2026, 12, 30, 8, 0, 0)
     points = "".join(
@@ -458,6 +471,39 @@ try:
         expect(page.locator("#plan-week")).to_contain_text("Ritmo crítico a crol")
         shot(page, "21-objetivo-nado", full=True)
         step("objetivo de natación: test en directo, marcas guardadas y plan con tus ritmos")
+        nav(page, "home")
+        page.click("#home-guides")
+        expect(page.locator("#guides li")).to_have_count(10)
+        page.locator("#guides .row-hit", has_text="Sentadilla").click()
+        expect(page.locator("svg.figure")).to_be_visible()
+        page.fill("#figure-pos", "100")
+        page.click("#figure-wrong")
+        expect(page.locator("main")).to_contain_text("Comprueba tu técnica")
+        page.set_input_files("#video-file", {"name": "yo.webm", "mimeType": "video/webm", "buffer": clip(page)})
+        expect(page.locator("#my-video")).to_be_visible()
+        page.wait_for_function("document.querySelector('#my-video').readyState >= 1")
+        shot(page, "22-tutorial", full=True)
+        page.click("text=Todos los tutoriales")
+        page.click("#go-bodyfat")
+        page.fill("#fat-height", "178")
+        page.fill("#fat-neck", "38")
+        page.fill("#fat-waist", "85")
+        expect(page.locator("#fat-result")).to_contain_text("16,5 %")
+        shot(page, "23-grasa", full=True)
+        page.click("#save-fat")
+        expect(page.locator("#toast")).to_contain_text("Guardado")
+        synced(page)
+        assert any(r.get("fat_pct") == 16.5 and r.get("neck_cm") == 38 for r in rows("Body_Metrics")), rows("Body_Metrics")
+        nav(page, "home")
+        page.click("#free")
+        add_exercise(page, "Sentadilla")
+        page.locator("[aria-label='Opciones de Sentadilla']").click()
+        page.click("#how-to")
+        expect(page.get_by_role("heading", name="Sentadilla")).to_be_visible()
+        page.click("text=Tienes un entreno a medias. Continuar")
+        page.click("text=Descartar")
+        step("tutoriales con figura y vídeo propio, grasa corporal guardada y ayuda desde el entreno")
+
         page.click("#me")
         page.select_option("#theme", "dark")
         for name, view in (("14-hoy-oscuro", "home"), ("15-entrenar-oscuro", "train"), ("16-progreso-oscuro", "progress")):

@@ -3,6 +3,7 @@ import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, sta
 import { fromKg, toKg, parseNum, localDate, suggestNext, loadCheck, platesPerSide, records, newRecords, volume, working, fmtTime, REASONS } from '../logic.js';
 import { EXERCISES, MUSCLES, TIMED } from '../data.js';
 import { warmupSets } from '../marks.js';
+import { guideFor } from '../guides.js';
 
 const unitOf = (ctx) => ctx.user.profile?.unit || 'kg';
 const stepOf = (unit) => (unit === 'lb' ? 5 : 2.5);
@@ -317,7 +318,9 @@ export async function render(root, ctx) {
     const next = state.items[i + 1];
     const joined = Boolean(item.superset) && next?.superset === item.superset;
     const move = (by) => { state.items.splice(i, 1); state.items.splice(i + by, 0, item); redraw(); };
+    const guide = guideFor(item.exercise);
     sheet(item.exercise,
+      guide && h('button', { class: 'wide', id: 'how-to', onclick: () => ctx.go('guide', { id: guide.id }) }, 'Ver cómo hacerlo'),
       pending(item).length > 0 && h('div', { class: 'buttons' },
         h('button', { id: 'swap-exercise', onclick: () => askReason('¿Por qué lo cambias?', (reason) => pickExercise(ctx, (name) => swap(item, name, reason))) }, 'Cambiar por otro'),
         h('button', { id: 'skip-exercise', onclick: () => askReason('¿Por qué lo saltas?', (reason) => skipRest(item, reason)) }, 'Saltar ejercicio')),

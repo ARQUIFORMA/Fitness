@@ -23,6 +23,11 @@ export const SOURCES = {
   economia: ['Metaanálisis de economía de carrera, Sports Medicine, 2024', `${PMC}PMC11052887`, 'Cargas altas, saltos o la combinación de ambos hacen que gastes menos energía al correr.'],
   nadar: ['Scott, Burden y Dekerle, J Hum Kinet, 2023', `${PMC}PMC10875687/`, 'Un 200 y un 400 a tope dan un ritmo crítico de nado repetible, algo optimista frente a pruebas más largas.'],
   hyrox: ['Brandt y col., Front Physiol, 2025', `${PMC}PMC11994925/`, 'En HYROX se tarda más corriendo que en las estaciones; más VO2máx y más entrenamiento de resistencia van con mejores tiempos.'],
+  profundidad: ['Hartmann y col., Sports Medicine, 2013', `${PM}23821469/`, 'Con la técnica aprendida y carga progresiva, la sentadilla profunda no daña unas rodillas sanas.'],
+  rodillas: ['Fry y col., J Strength Cond Res, 2003', `${PM}14636100/`, 'Impedir que las rodillas pasen las puntas alivia algo la rodilla, pero dispara la carga en cadera y espalda.'],
+  cadencia: ['Heiderscheit y col., Med Sci Sports Exerc, 2011', `${PM}20581720/`, 'Subir la cadencia entre un 5 y un 10 % reduce lo que absorben rodilla y cadera en cada paso.'],
+  rotula: ['Lenhart y col., Med Sci Sports Exerc, 2014', `${PM}23917470/`, 'Con un 10 % más de cadencia, la fuerza sobre la rótula bajó alrededor de un 14 %.'],
+  grasa: ['Hodgdon y Beckett, Naval Health Research Center, 1984', 'https://apps.dtic.mil/sti/tr/pdf/ADA143890.pdf', 'Ecuaciones de la Marina de EE. UU. para estimar la grasa con perímetros y altura. Dan una cifra orientativa.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 

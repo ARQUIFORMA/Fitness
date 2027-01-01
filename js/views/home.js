@@ -72,7 +72,8 @@ export async function render(root, ctx) {
       action('k-home', 'home', 'Entrenar en casa', () => ctx.go('train', { tab: 'home' })),
       action('k-hyrox', 'chart', 'HYROX', () => ctx.go('train', { tab: 'hyrox' })),
       action('k-gym', 'plus', 'Apuntar marca', () => markForm(ctx), 'home-mark'),
-      action('k-hyrox', 'target', 'Nuevo objetivo', () => markForm(ctx, {}, true), 'home-goal')),
+      action('k-hyrox', 'target', 'Nuevo objetivo', () => markForm(ctx, {}, true), 'home-goal'),
+      action('k-home', 'book', 'Tutoriales', () => ctx.go('guide'), 'home-guides')),
     heading('Comida de hoy'),
     targets
       ? h('section', { class: 'block k-food' }, meter(kcal, targets.kcal, `${num(kcal)} kcal`), meter(eaten.reduce((s, f) => s + (f.protein_g || 0), 0), targets.protein, 'Proteína'),
