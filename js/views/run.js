@@ -1,6 +1,6 @@
 // Correr: grabar con GPS, apuntar, importar GPX/TCX, plan con voz y actividades.
 import { add, h, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat, icon, speak, unlockAudio, keepAwake, share, shortDate, num, svg } from '../ui.js';
-import { trackStats, haversine, parseNum, parseTime, fmtTime, localDate } from '../logic.js';
+import { trackStats, gpsAccept, parseNum, parseTime, fmtTime, localDate } from '../logic.js';
 import { runPlan, RUN_GOALS } from '../plans.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
@@ -24,11 +24,7 @@ function watch(ctx) {
     if (accuracy > 35) return;
     live.fix = true;
     const p = { t: pos.timestamp, lat, lon, ...(altitude !== null && { ele: altitude }), ...(live.gap && live.points.length && { gap: true }) };
-    const last = live.points.at(-1);
-    if (last && !p.gap) {
-      const d = haversine(last, p), dt = (p.t - last.t) / 1000;
-      if (d < 4 || d / dt > (live.type === 'bike' ? 25 : 10)) return; // temblor del GPS o salto imposible
-    }
+    if (!gpsAccept(live.points.at(-1), p, live.type)) return;
     live.gap = false;
     live.points.push(p);
     const stats = trackStats(live.points);

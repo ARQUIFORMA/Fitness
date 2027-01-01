@@ -1,5 +1,5 @@
 // Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
-const CACHE = 'fitness-v6';
+const CACHE = 'fitness-v7';
 // El detector de postura pesa unos 15 MB: se guarda aparte al usarlo por primera vez y no se vuelve a bajar.
 const VENDOR = 'fitness-pose-0.5';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

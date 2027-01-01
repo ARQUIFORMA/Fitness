@@ -376,3 +376,24 @@ test('técnica: da igual hacia qué lado mire', () => {
     assert.deepEqual(b.facts, a.facts, id);
   }
 });
+
+test('GPS: filtro de puntos y ritmo del momento', () => {
+  const at = (t, lat) => ({ t: t * 1000, lat, lon: -3.7 });
+  assert.equal(L.gpsAccept(undefined, at(0, 40), 'run'), true);
+  assert.equal(L.gpsAccept(at(0, 40), at(1, 40.000009), 'run'), false); // 1 m: temblor
+  assert.equal(L.gpsAccept(at(0, 40), at(1, 40.001), 'run'), false); // 111 m en 1 s
+  assert.equal(L.gpsAccept(at(0, 40), at(10, 40.0002), 'run'), true);
+  const points = Array.from({ length: 13 }, (_, i) => at(i * 5, 40 + i * 0.00018)); // 20 m cada 5 s = 4:10 /km
+  assert.ok(Math.abs(L.recentPace(points, 60000) - 250) < 5, String(L.recentPace(points, 60000)));
+  assert.equal(L.recentPace(points.slice(0, 1), 60000), null);
+  assert.equal(Math.round(L.pathMeters([points[0], points[1], { ...at(30, 40.01), gap: true }, at(35, 40.01018)])), 40); // la pausa no suma
+});
+
+test('cronos: EMOM, AMRAP e intervalos', () => {
+  const emom = L.timerSteps('emom', { minutes: 4, moves: ['a', 'b'] });
+  assert.deepEqual([emom.length, emom[1].seconds, emom[1].note, emom[2].note, emom[3].note], [5, 60, 'a', 'b', 'a']);
+  assert.equal(L.timerSteps('amrap', { minutes: 12 })[1].seconds, 720);
+  const tabata = L.timerSteps('tabata', { work: 20, rest: 10, rounds: 8 });
+  assert.equal(tabata.reduce((s, x) => s + x.seconds, 0), 10 + 8 * 20 + 7 * 10);
+  assert.equal(L.timerSteps('tabata', { work: 30, rest: 0, rounds: 3 }).length, 4);
+});

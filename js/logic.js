@@ -268,6 +268,40 @@ export function trackStats(points) {
   };
 }
 
+/** ¿Se añade este punto a la grabación? Descarta el temblor del GPS y los saltos imposibles. */
+export function gpsAccept(last, p, type) {
+  if (!last || p.gap) return true;
+  const d = haversine(last, p), dt = (p.t - last.t) / 1000;
+  return d >= 4 && d / dt <= (type === 'bike' ? 25 : 10);
+}
+
+/** Metros recorridos, sin contar el salto de las pausas. */
+export const pathMeters = (points) => points.reduce((s, p, i) => (i && !p.gap ? s + haversine(points[i - 1], p) : s), 0);
+
+/** Ritmo (segundos por km) de los últimos `seconds` segundos; null si aún no hay datos suficientes. */
+export function recentPace(points, now, seconds = 30) {
+  const from = points.findIndex((p) => p.t >= now - seconds * 1000);
+  if (from < 0) return null;
+  const part = points.slice(from);
+  const meters = pathMeters(part), time = (now - part[0].t) / 1000;
+  return meters >= 20 && time >= 10 ? (time / meters) * 1000 : null;
+}
+
+// ---------- Cronos ----------
+/** Tramos de un EMOM, un AMRAP o unos intervalos (Tabata) para la sesión guiada. */
+export function timerSteps(mode, { minutes = 10, work = 20, rest = 10, rounds = 8, moves = [] } = {}) {
+  const ready = { label: 'Prepárate', seconds: 10 };
+  const move = (i) => (moves.length ? moves[i % moves.length] : '');
+  if (mode === 'amrap') return [ready, { label: `AMRAP ${minutes} minutos`, seconds: minutes * 60, ...(moves.length && { note: moves.join(', ') }) }];
+  if (mode === 'emom') return [ready, ...Array.from({ length: minutes }, (_, i) => ({ label: `Minuto ${i + 1} de ${minutes}`, seconds: 60, ...(moves.length && { note: move(i) }) }))];
+  const steps = [ready];
+  for (let i = 0; i < rounds; i++) {
+    steps.push({ label: `Trabaja, ${i + 1} de ${rounds}`, seconds: work, ...(moves.length && { note: move(i) }) });
+    if (rest && i < rounds - 1) steps.push({ label: 'Descansa', seconds: rest });
+  }
+  return steps;
+}
+
 // ---------- Nutrición ----------
 const ACTIVITY = { sedentario: 1.2, ligero: 1.375, moderado: 1.55, alto: 1.725 };
 const GOAL_KCAL = { recomposicion: -300, fuerza: 200 };

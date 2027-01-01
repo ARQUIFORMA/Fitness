@@ -52,6 +52,16 @@ def consent(page):
     expect(page.locator("#start-today")).to_be_visible()
 
 
+def row_when(page, tab_name, match):
+    """Espera a que la fila llegue a la hoja (el guardado va en segundo plano)."""
+    for _ in range(100):
+        found = next((r for r in rows(tab_name) if match(r)), None)
+        if found:
+            return found
+        page.wait_for_timeout(200)
+    raise AssertionError(f"no llegó la fila a {tab_name}: {rows(tab_name)}")
+
+
 def synced(page):
     expect(page.locator("#sync")).to_have_text("Sincronizado", timeout=40000)
 
@@ -322,6 +332,44 @@ try:
         assert any(r["via"] == "guided" and r["distance_m"] == 6200 for r in rows("Runs"))
         step("plan de carrera con ritmos y sesión guiada guardada")
 
+        # La misma sesión corriendo con GPS: distancia, recorrido y ritmo de la serie.
+        nav(page, "run")
+        page.locator("main .row-hit").first.click()
+        expect(page.locator("#use-gps")).to_be_checked()
+        ctx.set_geolocation({"latitude": 40.01, "longitude": -3.7, "accuracy": 5})
+        page.click("#play"); page.click("#skip")  # fuera el calentamiento: tramo con ritmo objetivo
+        for i in range(1, 14):
+            page.wait_for_timeout(2600)
+            ctx.set_geolocation({"latitude": 40.01 + i * 0.00018, "longitude": -3.7, "accuracy": 5})
+        page.wait_for_timeout(1200)
+        expect(page.locator("#live-gps")).to_contain_text("ahora")
+        shot(page, "24-guiada-gps")
+        page.click("#skip"); page.click("#stop")
+        expect(page.locator("#done-splits li").first).to_contain_text("/km")
+        assert page.input_value("#done-km").startswith("0,2"), page.input_value("#done-km")
+        page.click("#save-session")
+        expect(page.locator("#toast")).to_contain_text("Sesión guardada")
+        gps = row_when(page, "Runs", lambda r: r["via"] == "guided" and r.get("track"))
+        assert 150 < gps["distance_m"] < 300 and "/km" in gps["notes"], gps
+        step("sesión guiada con GPS: distancia, recorrido y ritmo de la serie")
+
+        nav(page, "train")
+        tab(page, "home")
+        page.locator("#timers .row-hit", has_text="AMRAP").click()
+        page.fill("#timer-minutes", "1")
+        page.fill("#timer-moves", "10 burpees\n15 sentadillas")
+        page.click("#start-timer")
+        page.click("#play"); page.click("#skip")
+        expect(page.locator("#step-note")).to_contain_text("burpees, 15 sentadillas")
+        page.click("#round"); page.click("#round")
+        shot(page, "25-amrap")
+        page.click("#stop")
+        expect(page.locator("#done-rounds")).to_have_text("2 rondas")
+        page.click("#save-session")
+        expect(page.locator("#toast")).to_contain_text("Sesión guardada")
+        row_when(page, "Sessions", lambda r: r["kind"] == "home" and "2 rondas" in r.get("notes", ""))
+        step("cronos: AMRAP con rondas contadas y guardado")
+
         nav(page, "progress")
         tab(page, "weight")
         page.fill("#bw", "870")
@@ -375,7 +423,7 @@ try:
         with page.expect_download() as d:
             page.click("#export-json")
         export = json.loads(pathlib.Path(d.value.path()).read_text())
-        assert len(export["sets"]) == 6 and len(export["runs"]) == 4 and len(export["foods"]) == 3 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
+        assert len(export["sets"]) == 6 and len(export["runs"]) == 5 and len(export["foods"]) == 3 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
         step("perfil guardado y exportación JSON completa")
 
         nav(page, "home")

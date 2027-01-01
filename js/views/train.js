@@ -1,6 +1,6 @@
 // Entrenar: rutinas y programas, generador, circuitos en casa y plan HYROX.
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat } from '../ui.js';
-import { localDate, parseTime, parseNum, fmtTime, bestStations, LABELS, STATIONS } from '../logic.js';
+import { localDate, parseTime, parseNum, fmtTime, bestStations, timerSteps, LABELS, STATIONS } from '../logic.js';
 import { generateWorkout, freshMuscles, hyroxTraining, stationTargets } from '../plans.js';
 import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF } from '../data.js';
 import { startWorkout, launch, pickExercise } from './workout.js';
@@ -102,12 +102,42 @@ const circuitSteps = (c) => {
   ])];
 };
 
+/** @type {[string, string, string, [string, string, number, number, number][]][]} */
+const TIMERS = [
+  ['emom', 'EMOM', 'Cada minuto, una tarea', [['minutes', 'Minutos', 10, 1, 60]]],
+  ['amrap', 'AMRAP', 'Todas las rondas que puedas en un tiempo', [['minutes', 'Minutos', 12, 1, 60]]],
+  ['tabata', 'Tabata o intervalos', 'Trabajo y descanso con aviso', [['work', 'Trabajo (s)', 20, 5, 600], ['rest', 'Descanso (s)', 10, 0, 600], ['rounds', 'Rondas', 8, 1, 40]]],
+];
+
+function timer(ctx, [mode, title, detail, settings]) {
+  const inputs = settings.map(([key, label, value]) => [key, h('input', { inputmode: 'numeric', id: `timer-${key}`, value: String(value) }), label]);
+  const moves = h('textarea', { id: 'timer-moves', maxlength: '300', placeholder: '10 burpees' });
+  sheet(title, h('p', { class: 'muted' }, detail),
+    h('div', { class: 'grid' }, inputs.map(([, input, label]) => field(label, input))),
+    field('Ejercicios, uno por línea (opcional)', moves),
+    h('button', { class: 'primary k-home', id: 'start-timer', onclick: () => {
+      const values = {};
+      for (const [i, [key, input, label]] of inputs.entries()) {
+        const [, , , min, max] = settings[i];
+        const n = parseNum(input.value);
+        if (!(Number.isInteger(n) && n >= min && n <= max)) return toast(`${label}: entre ${min} y ${max}`);
+        values[key] = n;
+      }
+      closeSheet();
+      const name = mode === 'tabata' ? `Intervalos ${values.work}/${values.rest} × ${values.rounds}` : `${title} ${values.minutes} min`;
+      ctx.go('player', { title: name, kind: 'home', counter: mode === 'amrap', steps: timerSteps(mode, { ...values, moves: moves.value.split('\n').map((t) => t.trim()).filter(Boolean) }) });
+    } }, 'Preparar'));
+}
+
 function home(root, ctx) {
   const minutes = (c) => Math.round(circuitSteps(c).reduce((s, x) => s + x.seconds, 0) / 60);
   const open = (c) => sheet(c.name, h('p', { class: 'muted' }, `${c.rounds} vueltas, ${c.work} s de trabajo y ${c.rest} s de descanso.`),
     h('ul', { class: 'list' }, c.moves.map((m) => row({ kind: 'k-home', title: m }))),
     h('button', { class: 'primary k-home', id: 'start-circuit', onclick: () => ctx.go('player', { title: c.name, kind: 'home', steps: circuitSteps(c) }) }, 'Empezar'));
   add(root, 
+    heading('Cronos'),
+    h('ul', { class: 'list', id: 'timers' }, TIMERS.map((t) => row({ kind: 'k-home', title: t[1], detail: t[2], onclick: () => timer(ctx, t) }))),
+    heading('Circuitos'),
     h('p', { class: 'muted' }, 'Sin material. La voz te dice qué toca y cuándo descansar.'),
     h('ul', { class: 'list', id: 'circuits' }, CIRCUITS.map((c) => row({ kind: 'k-home', title: c.name, detail: `${minutes(c)} minutos, ${c.level.toLowerCase()}`, onclick: () => open(c) }))));
 }

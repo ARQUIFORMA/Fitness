@@ -78,15 +78,15 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **En qué se basa:** los consejos enlazan sus estudios (`js/science.js`); lo que es criterio de entrenador se dice como tal.
 - **Tutoriales:** figura animada de 10 ejercicios y de la carrera (cómo hacerlo, error común y tu vídeo a cámara lenta para compararte; el vídeo no sale del móvil) y grasa corporal con cinta métrica.
 - **Análisis de tu vídeo (IA en el móvil):** sentadilla, peso muerto, zancadas, flexiones, plancha, dominadas, press militar, remo y carrera. Cuenta repeticiones, mide ángulos y cadencia, dice qué mejorar y dibuja tus articulaciones. Usa MediaPipe Pose (`vendor/pose-0.5`, unos 15 MB que se bajan al usarlo la primera vez); el vídeo no sale del móvil. La CSP permite solo compilar WebAssembly (`wasm-unsafe-eval`).
-- **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas.
-- **En casa y HYROX:** circuitos guiados por voz, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
+- **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas. En las sesiones guiadas el GPS (se puede quitar) muestra tu ritmo, avisa si vas lento o rápido y guarda el ritmo real de cada tramo.
+- **En casa y HYROX:** circuitos guiados por voz, cronos EMOM, AMRAP (cuenta rondas) y Tabata, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
 
 ## Pruebas
 
 ```
 php _tests/run.php                  # tokens, validación, IDOR, CSRF, límites, cuota 429, borrado, ampliación de la hoja
-node --test _tests/logic.test.mjs   # cálculos, planes, GPS, calorías, sin conexión, reintentos, conflictos
+node --test _tests/logic.test.mjs   # cálculos, planes, GPS, cronos, calorías, sin conexión, reintentos, conflictos
 python3 _tests/e2e.py               # Chromium móvil: servidor caído, sincronización, todas las pantallas, 2 usuarios
 ```
 
