@@ -290,6 +290,9 @@ test('grasa corporal por perímetros', () => {
   assert.equal(L.navyFat('h', 178, 38, 85), 16.5);
   assert.equal(L.navyFat('m', 165, 32, 70, 95), 25.1);
   assert.ok(Number.isNaN(L.navyFat('h', 178, 40, 39)));
+  assert.equal(L.fatProblem('h', 178, 39, 85), null);
+  assert.match(L.fatProblem('h', 178, 39, 54), /cintura de 54 cm no cuadra/);
+  assert.match(L.fatProblem('h', 178, 39, NaN), /Rellena/);
 });
 
 // Puntos como los del detector, sacados de las figuras de los tutoriales.

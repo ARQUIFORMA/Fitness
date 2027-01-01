@@ -1,6 +1,6 @@
 // Grasa corporal con cinta métrica: dónde medir y cálculo con las ecuaciones de la Marina de EE. UU.
 import { add, h, svg, field, options, toast, heading, stat, num } from '../ui.js';
-import { navyFat, parseNum, toKg, fromKg, localDate } from '../logic.js';
+import { navyFat, fatProblem, parseNum, toKg, fromKg, localDate } from '../logic.js';
 import { why } from '../science.js';
 
 /** Silueta de frente con las tres zonas donde pasa la cinta. */
@@ -33,10 +33,11 @@ export async function render(root, ctx) {
   const out = h('div', { class: 'stats', id: 'fat-result' });
   const hint = h('p', { class: 'muted' });
 
-  let result = NaN;
+  let result = NaN, problem = null;
   function calc() {
-    result = navyFat(sex.value, parseNum(height.value), parseNum(neck.value), parseNum(waist.value), sex.value === 'm' ? parseNum(hip.value) : 0);
-    if (!(result >= 3 && result <= 60)) result = NaN;
+    const measures = [sex.value, parseNum(height.value), parseNum(neck.value), parseNum(waist.value), sex.value === 'm' ? parseNum(hip.value) : 0];
+    problem = fatProblem(...measures);
+    result = problem ? NaN : navyFat(...measures);
     const bodyKg = toKg(parseNum(weight.value), unit);
     out.replaceChildren();
     if (!Number.isNaN(result)) {
@@ -44,7 +45,8 @@ export async function render(root, ctx) {
         bodyKg > 0 && stat(`${num(fromKg((bodyKg * result) / 100, unit), 1)} ${unit}`, 'grasa'),
         bodyKg > 0 && stat(`${num(fromKg(bodyKg * (1 - result / 100), unit), 1)} ${unit}`, 'sin grasa'));
     }
-    hint.textContent = Number.isNaN(result) ? 'Rellena las medidas para ver el resultado.' : 'Puede desviarse varios puntos. Vale sobre todo para comparar contigo mismo.';
+    hint.textContent = problem ?? 'Puede desviarse varios puntos. Vale sobre todo para comparar contigo mismo.';
+    hint.classList.toggle('warn', !!problem && !problem.startsWith('Rellena'));
   }
 
   function paint() {
@@ -64,7 +66,7 @@ export async function render(root, ctx) {
   paint();
 
   async function save() {
-    if (Number.isNaN(result)) return toast('Completa las medidas primero');
+    if (problem) return toast(problem);
     const bodyKg = toKg(parseNum(weight.value), unit);
     if (!(bodyKg >= 30 && bodyKg <= 300)) return toast('Escribe tu peso para guardarlo');
     const today = localDate();

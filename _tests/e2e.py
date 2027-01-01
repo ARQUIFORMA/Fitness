@@ -562,6 +562,8 @@ try:
         page.click("#go-bodyfat")
         page.fill("#fat-height", "178")
         page.fill("#fat-neck", "38")
+        page.fill("#fat-waist", "54")
+        expect(page.get_by_text("no cuadra con 178 cm")).to_be_visible()
         page.fill("#fat-waist", "85")
         expect(page.locator("#fat-result")).to_contain_text("16,5 %")
         shot(page, "23-grasa", full=True)

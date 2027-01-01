@@ -50,6 +50,16 @@ export function fmtMark(s) {
   return `${m}:${rest < 10 ? '0' : ''}${String(rest).replace('.', ',')}`;
 }
 
+/** Por qué no se puede calcular la grasa con esas medidas, o null si se puede. */
+export function fatProblem(sex, height, neck, waist, hip) {
+  if (!(sex === 'm' ? [height, neck, waist, hip] : [height, neck, waist]).every((v) => v > 0)) return 'Rellena las medidas para ver el resultado.';
+  if (height < 100 || height > 250) return 'La altura va en centímetros, por ejemplo 170.';
+  if (neck < 20 || neck > 70) return 'Revisa el cuello: es el contorno entero, en centímetros.';
+  if (waist < height * 0.33 || waist > 200) return `Una cintura de ${waist} cm no cuadra con ${height} cm de altura. Rodea todo el cuerpo con la cinta ${sex === 'm' ? 'por la parte más estrecha' : 'a la altura del ombligo'}.`;
+  const pct = navyFat(sex, height, neck, waist, hip);
+  return pct >= 3 && pct <= 60 ? null : 'Con estas medidas sale una cifra imposible. Vuelve a medir el cuello y la cintura.';
+}
+
 /** % de grasa por perímetros (método de la Marina de EE. UU., Hodgdon y Beckett), medidas en cm. */
 export function navyFat(sex, height, neck, waist, hip) {
   const girth = sex === 'm' ? waist + hip - neck : waist - neck;
