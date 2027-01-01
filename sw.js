@@ -1,7 +1,9 @@
 // Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
-const CACHE = 'fitness-v5';
+const CACHE = 'fitness-v6';
+// El detector de postura pesa unos 15 MB: se guarda aparte al usarlo por primera vez y no se vuelve a bajar.
+const VENDOR = 'fitness-pose-0.5';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js', 'js/data.js', 'js/plans.js', 'js/marks.js', 'js/goals.js', 'js/science.js', 'js/figure.js', 'js/guides.js',
+  'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js', 'js/data.js', 'js/plans.js', 'js/marks.js', 'js/goals.js', 'js/science.js', 'js/figure.js', 'js/guides.js', 'js/technique.js', 'js/pose.js',
   'js/views/login.js', 'js/views/home.js', 'js/views/train.js', 'js/views/workout.js', 'js/views/player.js', 'js/views/run.js',
   'js/views/food.js', 'js/views/progress.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js', 'js/views/mark.js', 'js/views/checklist.js', 'js/views/guide.js', 'js/views/bodyfat.js'];
 const PATHS = new Set(SHELL.map((p) => new URL(p, location.href).pathname));
@@ -12,14 +14,26 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== VENDOR).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 // Red primero (con 3 s de margen para el wifi malo del gimnasio) y caché como respaldo.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== location.origin || !PATHS.has(url.pathname)) return;
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.startsWith(new URL('vendor/pose-0.5/', location.href).pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(VENDOR);
+      const saved = await cache.match(url.pathname);
+      if (saved) return saved;
+      const response = await fetch(event.request);
+      if (response.ok) await cache.put(url.pathname, response.clone()).catch(() => {}); // sin sitio: se usa sin guardar
+      return response;
+    })());
+    return;
+  }
+  if (!PATHS.has(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {

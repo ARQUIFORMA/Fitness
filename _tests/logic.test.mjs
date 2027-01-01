@@ -6,6 +6,9 @@ import * as M from '../js/marks.js';
 import * as G from '../js/goals.js';
 import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
 import { createSync } from '../js/sync.js';
+import * as T from '../js/technique.js';
+import { joints, poseAt } from '../js/figure.js';
+import { GUIDES } from '../js/guides.js';
 
 test('números, 1RM y discos', () => {
   assert.equal(L.parseNum('82,5'), 82.5);
@@ -286,4 +289,90 @@ test('grasa corporal por perímetros', () => {
   assert.equal(L.navyFat('h', 178, 38, 85), 16.5);
   assert.equal(L.navyFat('m', 165, 32, 70, 95), 25.1);
   assert.ok(Number.isNaN(L.navyFat('h', 178, 40, 39)));
+});
+
+// Puntos como los del detector, sacados de las figuras de los tutoriales.
+function landmarks(j) {
+  const p = Array.from({ length: 33 }, () => [0, 0, 0]);
+  const put = (i, q) => { p[i] = [q[0], q[1], 1]; };
+  for (const [ids, leg] of [[T.POINTS.right, j], [T.POINTS.left, { elbow: j.elbow2 ?? j.elbow, hand: j.hand2 ?? j.hand, knee: j.knee2 ?? j.knee, ankle: j.ankle2 ?? j.ankle, toe: j.toe2 ?? j.toe }]]) {
+    put(ids.shoulder, j.shoulder); put(ids.hip, j.hip); put(ids.elbow, leg.elbow); put(ids.wrist, leg.hand);
+    put(ids.knee, leg.knee); put(ids.ankle, leg.ankle); put(ids.toe, leg.toe);
+    put(ids.heel, [leg.ankle[0] - (leg.toe[0] - leg.ankle[0]) * 0.4, leg.toe[1]]);
+  }
+  put(0, [j.head[0] + 8, j.head[1]]);
+  return p;
+}
+/** Vídeo simulado: ida y vuelta por las posturas, o zancadas seguidas si es un ciclo. */
+function clip(id, frames, { seconds = 8, period = 2.6 } = {}) {
+  const guide = GUIDES.find((g) => g.id === id);
+  const { fps } = T.sampling(id);
+  return Array.from({ length: Math.round(seconds * fps) }, (_, i) => {
+    const at = (i / fps / period) % 1;
+    // Con una pequeña pausa arriba y abajo, como al entrenar.
+    const u = guide.cycle ? at : Math.max(0, Math.min(1, (1 - Math.abs(1 - 2 * at) - 0.08) / 0.84));
+    return { t: i / fps, p: landmarks(joints(poseAt(frames ?? guide.frames, u, Boolean(guide.cycle)))) };
+  });
+}
+const bad = (r) => r.tips.filter((t) => !t.ok).map((t) => t.text).join(' | ');
+const read = (id, which = 'frames', options) => T.analyze(id, clip(id, GUIDES.find((g) => g.id === id)[which], options));
+
+test('técnica: repeticiones y pasos', () => {
+  assert.equal(T.findReps([170, 120, 70, 120, 170, 110, 65, 130, 172]).length, 2);
+  assert.equal(T.findReps([170, 165, 172, 168]).length, 0);
+  assert.equal(T.findReps([170, 120, 70]).length, 0); // bajar sin subir no cuenta
+  assert.equal(T.findReps([60, 100, 170, 100, 60, 110, 175]).length, 2); // empieza abajo (peso muerto)
+  assert.deepEqual(T.peaks([0, 5, 10, 5, 0, 5, 10, 5, 0, 5, 10, 5, 0], 2, 4), [2, 6, 10]);
+});
+
+test('técnica: las posturas buenas del tutorial no sacan avisos', () => {
+  for (const id of ['sentadilla', 'peso-muerto', 'zancadas', 'flexiones', 'dominadas', 'press-militar', 'remo']) {
+    const r = read(id);
+    assert.equal(r.ok, true, `${id}: ${r.message}`);
+    assert.equal(r.reps, 3, id);
+    assert.equal(bad(r), '', id);
+  }
+  const plank = read('plancha');
+  assert.equal(bad(plank), '');
+  assert.equal(plank.facts[0][1], '8 s');
+});
+
+test('técnica: los errores del tutorial se detectan', () => {
+  assert.match(bad(read('sentadilla', 'wrong')), /pecho cae/);
+  assert.match(bad(read('peso-muerto', 'wrong')), /cadera sube antes/);
+  assert.match(bad(read('zancadas', 'wrong')), /tronco se va hacia delante/);
+  assert.match(bad(read('flexiones', 'wrong')), /cadera se hunde/);
+  assert.match(bad(read('plancha', 'wrong')), /cadera se hunde/);
+  assert.match(bad(read('dominadas', 'wrong')), /barbilla no pasa/);
+  assert.match(bad(read('press-militar', 'wrong')), /echas atrás/);
+  assert.match(bad(read('remo', 'wrong')), /Levantas el tronco/);
+  const squat = GUIDES.find((g) => g.id === 'sentadilla').frames;
+  const half = T.analyze('sentadilla', clip('sentadilla', [squat[0], { ...squat[1], thigh: -55, shin: 24, torso: 30 }]));
+  assert.match(bad(half), /por encima del paralelo/);
+});
+
+test('técnica: cadencia y apoyo al correr', () => {
+  const good = read('carrera', 'frames', { period: 0.7 });
+  assert.equal(good.ok, true, good.message);
+  assert.ok(Math.abs(Number(good.facts[0][1]) - 171) <= 3, good.facts[0][1]);
+  assert.equal(bad(good), '');
+  assert.match(bad(read('carrera', 'wrong', { period: 0.7 })), /muy por delante/);
+  assert.match(bad(read('carrera', 'frames', { period: 0.9 })), /Cadencia baja/);
+});
+
+test('técnica: vídeos que no sirven', () => {
+  assert.equal(T.analyze('sentadilla', clip('sentadilla').slice(0, 5)).ok, false);
+  assert.equal(T.analyze('sentadilla', clip('sentadilla'), 1000).ok, false); // casi nunca se ve a nadie
+  const still = clip('sentadilla', [GUIDES[0].frames[0], GUIDES[0].frames[0]]);
+  assert.match(T.analyze('sentadilla', still).message, /No veo repeticiones/);
+});
+
+test('técnica: da igual hacia qué lado mire', () => {
+  const mirror = (frames) => frames.map((f) => ({ ...f, p: f.p.map(([x, y, v]) => [200 - x, y, v]) }));
+  for (const [id, which, options] of [['sentadilla', 'wrong'], ['peso-muerto', 'wrong'], ['zancadas', 'wrong'], ['flexiones', 'wrong'], ['press-militar', 'wrong'], ['carrera', 'wrong', { period: 0.7 }]]) {
+    const frames = clip(id, GUIDES.find((g) => g.id === id)[which], options);
+    const a = T.analyze(id, frames), b = T.analyze(id, mirror(frames));
+    assert.equal(bad(b), bad(a), id);
+    assert.deepEqual(b.facts, a.facts, id);
+  }
 });

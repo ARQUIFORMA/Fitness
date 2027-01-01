@@ -47,7 +47,7 @@ if (!$file || !str_starts_with($file, "$root/") || !is_file($file)) {
     http_response_code(404);
     return true;
 }
-$types = ['html' => 'text/html', 'js' => 'text/javascript', 'css' => 'text/css', 'png' => 'image/png', 'webmanifest' => 'application/manifest+json'];
+$types = ['html' => 'text/html', 'js' => 'text/javascript', 'css' => 'text/css', 'png' => 'image/png', 'webmanifest' => 'application/manifest+json', 'wasm' => 'application/wasm'];
 header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'text/plain'));
 // Misma CSP que en producción, para que las pruebas la ejerciten.
 preg_match('/Content-Security-Policy "([^"]+)"/', file_get_contents("$root/.htaccess"), $m);

@@ -134,7 +134,7 @@ def step(msg):
 server = serve()
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(args=['--enable-unsafe-swiftshader'])  # WebGL para el detector de postura
         ctx, page = open_app(browser, "javi@example.com")
         consent(page)
         shot(page, "01-hoy-vacio")
@@ -482,6 +482,8 @@ try:
         page.set_input_files("#video-file", {"name": "yo.webm", "mimeType": "video/webm", "buffer": clip(page)})
         expect(page.locator("#my-video")).to_be_visible()
         page.wait_for_function("document.querySelector('#my-video').readyState >= 1")
+        page.click("#analyze")  # el detector se carga con la CSP de producción; en este vídeo no hay nadie
+        expect(page.locator("#analysis-fail")).to_contain_text("No te veo bien", timeout=180000)
         shot(page, "22-tutorial", full=True)
         page.click("text=Todos los tutoriales")
         page.click("#go-bodyfat")
@@ -502,7 +504,7 @@ try:
         expect(page.get_by_role("heading", name="Sentadilla")).to_be_visible()
         page.click("text=Tienes un entreno a medias. Continuar")
         page.click("text=Descartar")
-        step("tutoriales con figura y vídeo propio, grasa corporal guardada y ayuda desde el entreno")
+        step("tutoriales con figura y vídeo propio, detector de postura cargado, grasa corporal y ayuda desde el entreno")
 
         page.click("#me")
         page.select_option("#theme", "dark")

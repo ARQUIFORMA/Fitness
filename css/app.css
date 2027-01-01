@@ -184,3 +184,10 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 .figure-box input[type=range] { width: 100%; margin: 8px 0; }
 .bullets { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
 #my-video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; margin-top: 8px; }
+#analyze { margin-top: 12px; }
+#analysis progress { width: 100%; accent-color: var(--blue); margin: 0 0 10px; }
+#analysis-frame { display: block; max-width: 100%; max-height: 70vh; margin: 12px auto 0; border-radius: 12px; }
+.tips { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.tips li { border-left: 4px solid var(--green); padding-left: 10px; }
+.tips li.fix { border-left-color: var(--yellow); }
+.tips p { margin: 0; }

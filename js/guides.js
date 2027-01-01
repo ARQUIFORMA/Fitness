@@ -57,7 +57,7 @@ export const GUIDES = [
     errors: ['Arquear la espalda y echarte atrás (la figura gris).', 'Ayudarte con las piernas.', 'Acabar con la barra por delante de la cabeza.'],
     check: ['La barra sube casi en vertical.', 'Las costillas no se abren hacia arriba.'] },
   { id: 'remo', title: 'Remo con barra', exercises: ['Remo con barra', 'Remo con mancuerna'], view: 'De lado, a la altura de la cadera',
-    frames: row, wrong: [{ ...row[0], curve: 12 }, { ...row[1], torso: 40, thigh: -42, head: 42, curve: 7 }], plate: { r: 14 }, scene: [FLOOR],
+    frames: row, wrong: [{ ...row[0], curve: 12 }, { ...row[1], torso: 40, thigh: -42, head: 42, curve: 7, hand: [99, 101] }], plate: { r: 14 }, scene: [FLOOR],
     how: ['Flexiona la cadera hasta inclinar bien el tronco, rodillas algo dobladas.', 'Brazos estirados, espalda firme.', 'Tira llevando los codos atrás hasta el abdomen.', 'Baja controlando sin mover el tronco.'],
     errors: ['Levantar el tronco para coger impulso (la figura gris).', 'Redondear la espalda.'],
     check: ['El ángulo del tronco casi no cambia.', 'La barra toca entre el ombligo y el pecho.'] },

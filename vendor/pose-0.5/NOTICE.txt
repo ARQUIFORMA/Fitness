@@ -1,0 +1,2 @@
+MediaPipe Pose (@mediapipe/pose 0.5.1675469404), de Google, sin modificar.
+Licencia Apache 2.0 (LICENSE.txt). Paquete: https://www.npmjs.com/package/@mediapipe/pose
