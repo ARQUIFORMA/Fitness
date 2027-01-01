@@ -64,17 +64,19 @@ export const daysPer = (days, period, today = localDate()) =>
   buckets(period, today).map((b) => ({ label: b.label, value: [...days].filter((d) => d <= today && bucket(d, period) === b.key).length }));
 
 /** Semanas seguidas cumpliendo los entrenos previstos. Las protegidas (con dolor) no la rompen. */
-export function weekStreak(days, target, today = localDate(), frozen = new Set()) {
+export function weekStreak(days, target, today = localDate(), frozen = new Set(), targets = {}) {
   const now = weekDays(today)[0];
   const count = (monday) => weekDays(monday).filter((d) => days.has(d)).length;
+  // Cada semana se mide con los días que se dijo que se podía.
+  const goal = (monday) => targets[monday] ?? target;
   const done = count(now);
-  let weeks = done >= target ? 1 : 0;
+  let weeks = done >= goal(now) ? 1 : 0;
   const first = [...days].sort()[0] ?? today;
   for (let monday = addDays(now, -7); monday >= weekDays(first)[0]; monday = addDays(monday, -7)) {
-    if (count(monday) >= target) weeks++;
+    if (count(monday) >= goal(monday)) weeks++;
     else if (!frozen.has(monday)) break;
   }
-  return { weeks, done, target, frozen: frozen.has(now) };
+  return { weeks, done, target: goal(now), frozen: frozen.has(now) };
 }
 
 /** Lo que conviene batir esta semana: primero lo que está más cerca. */

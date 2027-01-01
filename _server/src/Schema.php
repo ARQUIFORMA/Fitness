@@ -43,7 +43,7 @@ final class Schema
             'weekdays' => ['str', 20], 'limits' => ['str', 300], 'screen' => ['str', 100],
             'diet' => ['str', 200], 'food_view' => ['enum', ['numeros', 'sencillo']],
             // Versión 5: lugares de entreno y cambios a mano de las sesiones (JSON).
-            'places' => ['str', 1500], 'plan_edits' => ['str', 8000],
+            'places' => ['str', 1500], 'plan_edits' => ['str', 8000], 'week_days' => ['str', 600],
         ],
         'sessions' => [
             'kind' => ['enum', ['gym', 'hyrox', 'home'], null, true], 'title' => ['str', 80],

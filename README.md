@@ -57,7 +57,7 @@ Columnas comunes: `id` (clave, UUID v4) · `user_id` (índice lógico) · `creat
 
 | Pestaña | Columnas propias |
 |---|---|
-| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s, weekdays, limits, screen, diet, food_view, places, plan_edits |
+| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s, weekdays, limits, screen, diet, food_view, places, plan_edits, week_days |
 | `Sessions` | kind (gym/hyrox/home), title, started_at_utc, duration_s, rpe, notes |
 | `Strength_Sets` | session_id, exercise, set_index, reps, weight_kg, rpe, rir, rest_s, superset, setup_note, done_at_utc, warmup, status (done/partial/skipped), reason, plan_reps, plan_kg |
 | `Marks` | exercise, metric, date, role (mark/goal), weight_kg, reps, seconds, meters, note, due, days |

@@ -140,9 +140,14 @@ th { color: var(--muted); font-size: 13px; }
 .route polyline { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
 .banner { width: 100%; background: #d7263d; color: #fff; }
+#update { display: block; width: calc(100% - 32px); max-width: 588px; margin: 0 auto 8px; background: #1660d0; }
+#update[hidden] { display: none; }
+.clip { width: 100%; min-height: 110px; font-size: 13px; }
+button.option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+button.option small { font-weight: 400; color: var(--muted); }
+button.option[aria-pressed="true"] { outline: 2px solid var(--ink); }
 .gbtn { display: flex; justify-content: center; min-height: 48px; }
 #sync { font-size: 13px; color: var(--muted); text-align: right; }
-#sync[data-state="demo"] { border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
 #sync[data-state="error"], #sync[data-state="auth"] { color: var(--bad); }
 
 nav { position: fixed; inset: auto 0 0; z-index: 2; display: flex; justify-content: center; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }

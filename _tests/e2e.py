@@ -814,8 +814,12 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         shot(app, "35-app-vacia")
         app.set_input_files("#restore-file", files={"name": "otra.json", "mimeType": "application/json", "buffer": b"{}"})
         expect(app.locator("#toast")).to_contain_text("no es una copia")
+        app.set_input_files("#restore-file", files={"name": "vacia.json", "mimeType": "application/json", "buffer": b'{"sets": []}'})
+        expect(app.locator("#load-result")).to_contain_text("Cópiala desde el sitio")
+        app.click("#sheet [aria-label=Cerrar]")
         app.set_input_files("#restore-file", copy)
-        expect(app.locator("#toast")).to_contain_text("Copia restaurada: 2 registros")
+        expect(app.locator("#load-result")).to_contain_text("1 serie")
+        app.click("#sheet [aria-label=Cerrar]")
         expect(app.locator("#restore-card")).to_have_count(0)
         app.reload()
         nav(app, "progress")
@@ -823,10 +827,42 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         app.click("#me")
         expect(app.locator("#injuries")).to_have_value("Rodilla derecha")
         app.set_input_files("#restore-file", copy)
-        expect(app.locator("#toast")).to_contain_text("Ya tenías todo")
-        for p in (safari, app):
+        expect(app.locator("#sheet")).to_contain_text("Ya tenías todo")
+        app.click("#sheet [aria-label=Cerrar]")
+        expect(app.locator("#sync")).to_be_hidden()  # sin usuarios ni modo demo
+
+        # Lo normal en el iPhone: copiar en Safari y pegar en el icono, sin archivos.
+        for c in (safari_ctx, app_ctx):
+            c.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://arquiforma.github.io")
+        safari.click("#me"); safari.click("#copy-data")
+        expect(safari.locator("#copied")).to_contain_text("Pegar mis datos")
+        other_ctx, fresh = demo("Object.defineProperty(navigator, 'standalone', { value: true });")
+        other_ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://arquiforma.github.io")
+        expect(fresh.locator("#restore-card")).to_be_visible()
+        shot(fresh, "35b-pegar")
+        fresh.click("#restore-card #paste-data")
+        expect(fresh.locator("#load-result")).to_contain_text("1 serie")
+        fresh.click("#sheet [aria-label=Cerrar]")
+        fresh.click("#me")
+        expect(fresh.locator("#injuries")).to_have_value("Rodilla derecha")
+        fresh.evaluate("navigator.clipboard.writeText('hola')")
+        fresh.click("#paste-data")
+        expect(fresh.locator("#paste-error")).to_contain_text("no vale")
+        fresh.fill("#clip-in", pathlib.Path(copy).read_text())
+        fresh.click("#clip-load")
+        expect(fresh.locator("#sheet")).to_contain_text("Ya tenías todo")
+
+        # Botón de actualizar: solo sale si lo publicado es más nuevo que lo abierto.
+        expect(fresh.locator("#update")).to_be_hidden()
+        other_ctx.route(web + "version.json*", lambda r: r.fulfill(body='{"version": "nueva"}', content_type="application/json"))
+        fresh.reload()
+        expect(fresh.locator("#update")).to_be_visible()
+        shot(fresh, "35c-actualizar")
+        with fresh.expect_navigation():
+            fresh.click("#update")
+        for p in (safari, app, fresh):
             assert not p.errors, p.errors
-        step("instalar como app: guía, copia de datos y restauración sin duplicar")
+        step("sin demo: copiar y pegar entre Safari y el icono, copia en archivo y botón de actualizar")
 
         page.click("#me")
         page.click("text=Borrar mi cuenta")
@@ -1000,6 +1036,14 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         expect(ana.locator("#toast")).to_contain_text("Hoy en suave")
         row_when(ana, "Readiness_Logs", lambda r: r.get("pain") == 4 and r.get("area") == "rodilla_d")
         step("tiempos y rondas editables por día; una molestia leve pone la sesión en suave")
+
+        nav(ana, "home"); ana.click("#week-days")
+        expect(ana.locator("#sheet [data-days]")).to_have_count(6)
+        shot(ana, "49-dias-semana")
+        ana.click("#sheet [data-days='4']")
+        expect(ana.locator("#week-days")).to_contain_text("4 días")
+        row_when(ana, "Users_Meta", lambda r: r.get("email") == "ana@example.com" and "4" in str(r.get("week_days")))
+        step("una semana con más o menos días: el plan se rehace solo esa semana")
         assert not ana.errors, ana.errors
 
         for p in (page, other):

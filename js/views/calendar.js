@@ -1,7 +1,7 @@
 // Calendario: semana o mes, con lo hecho y lo previsto.
 import { add, h, iconButton, segmented, row, sheet, closeSheet, toast, empty, field, download, num } from '../ui.js';
 import { localDate, weekDays, fmtTime } from '../logic.js';
-import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, sickDays, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
+import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, sickDays, trainingDays, chosenDays, daysFor, DAY_NAMES } from '../schedule.js';
 import { prepare, preview } from './adjust.js';
 import { reminderIcs } from '../stats.js';
 import { currentLimits } from '../adapt.js';
@@ -39,14 +39,14 @@ export async function render(root, ctx) {
     if (!weeks.has(start)) {
       const offset = Math.round((date(start).getTime() - date(weekDays(today)[0]).getTime()) / (7 * 864e5));
       const plan = offset >= 0 && offset < 30 ? activePlan({ profile, marks, sets, checks, today, offset }) : null;
-      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done, since, skip }) });
+      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done, since, skip, fill: Boolean(plan.override) }) });
     }
     const week = weeks.get(start);
     const s = week?.map.get(iso);
     const extra = week?.extra.includes(iso);
     return s ? { session: s, kind: sessionKind(week.plan.source, s), label: extra ? 'Recuperación de un día saltado' : week.plan.label, tag: extra ? 'Recuperación' : 'Previsto' } : null;
   };
-  const training = (iso) => trainingDays(profile).includes((date(iso).getDay() + 6) % 7);
+  const training = (iso) => daysFor(profile, weekDays(iso)[0]).includes((date(iso).getDay() + 6) % 7);
   /** Día previsto que ya pasó sin entrenar y no se ha compensado en otro de esa semana. */
   const lost = (iso) => {
     if (!since || iso >= today || iso < since || !training(iso) || done.has(iso) || skip.has(iso)) return false;

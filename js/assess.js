@@ -345,6 +345,19 @@ export function plyoFor({ profile, marks, checks = [], today = localDate() }) {
   return { ...gate, items: plyoItems(gate.level, { limits }), basis: plyoBasis(limits) };
 }
 
+/** Algo más cuando la semana ya está hecha: siempre suave, para no quitar recuperación. */
+export function extraSessions({ profile, checks = [], today = localDate() }) {
+  const limits = currentLimits(profile, checks, today);
+  const sore = limits.some((l) => /^(rodilla|cadera|tobillo)/.test(l.area) && l.status === 'dolor');
+  const easy = sore ? cardio('suave', 'Bici suave', [step('Pedalea a ritmo cómodo', 1500)], { kind: 'home' })
+    : cardio('suave', 'Caminata rápida', [step('Camina rápido', 1800)], { sport: 'walk' });
+  const core = CIRCUITS.find((c) => c.name === 'Core en 10 minutos');
+  const moves = core.moves.map((m) => adaptMove(m, limits));
+  const c = { moves, rest: core.rest, rounds: core.rounds, work: core.work };
+  const basis = { ids: ['oms2020'], note: 'La OMS recomienda de 150 a 300 minutos de actividad moderada a la semana; lo extra, suave. Qué hacer ese día es criterio de entrenador.' };
+  return [easy, cardio('circuito', `Circuito: ${core.name}`, circuitSteps(c), { ...c, kind: 'home' })].map((s) => ({ ...s, basis }));
+}
+
 /** Sesiones de la semana `offset` (0 = la actual) según el objetivo y el último test; null si no hay ninguno de los dos. */
 export function testPlan({ profile, marks, sets = [], checks = [], today = localDate(), offset = 0, count = 3 }) {
   const found = latestTest(marks);

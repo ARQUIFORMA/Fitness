@@ -156,7 +156,7 @@ export function chips(entries, value, onpick, label) {
 export function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   h('a', { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000); // Safari pregunta antes de descargar
 }
 
 const ICONS = {

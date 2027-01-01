@@ -10,8 +10,8 @@ const NEEDS = {
 
 // Los mismos campos de perfil que admite el servidor (_server/src/App.php).
 const PROFILE = ['goal', 'days_week', 'session_min', 'equipment', 'injuries', 'unit', 'sex', 'birth_year', 'height_cm', 'activity',
-  'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s', 'weekdays', 'limits', 'screen', 'diet', 'food_view', 'places', 'plan_edits'];
-const LONG = { places: 1500, plan_edits: 8000 }; // textos JSON, más largos que el resto
+  'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s', 'weekdays', 'limits', 'screen', 'diet', 'food_view', 'places', 'plan_edits', 'week_days'];
+const LONG = { places: 1500, plan_edits: 8000, week_days: 600 }; // textos JSON, más largos que el resto
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const filled = (v) => typeof v === 'string' && v !== '';
@@ -46,4 +46,14 @@ export async function restoreBackup(store, records) {
     added++;
   }
   return added;
+}
+
+const WORDS = [[['sessions', 'runs'], 'entreno', 'entrenos'], [['sets'], 'serie', 'series'], [['marks'], 'marca', 'marcas'], [['body'], 'pesaje', 'pesajes'],
+  [['foods'], 'comida', 'comidas'], [['routines'], 'rutina', 'rutinas'], [['checks'], 'aviso de molestias', 'avisos de molestias']];
+
+/** Lo que trae una copia, en palabras: «3 entrenos, 24 series y 1 marca». Vacío si no trae nada a la vista. */
+export function describe(records) {
+  const parts = WORDS.map(([tables, one, many]) => [records.filter((r) => tables.includes(r.table) && !r.data.deleted).length, one, many])
+    .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : parts[0] ?? '';
 }

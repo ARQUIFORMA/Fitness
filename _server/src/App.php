@@ -9,7 +9,7 @@ final class App
     private const PROFILE = [
         'goal', 'days_week', 'session_min', 'equipment', 'injuries', 'unit',
         'sex', 'birth_year', 'height_cm', 'activity', 'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s',
-        'weekdays', 'limits', 'screen', 'diet', 'food_view', 'places', 'plan_edits',
+        'weekdays', 'limits', 'screen', 'diet', 'food_view', 'places', 'plan_edits', 'week_days',
     ];
 
     public function __construct(

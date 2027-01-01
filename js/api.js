@@ -1,7 +1,7 @@
 let csrf = '';
 
-// En GitHub Pages no hay servidor: demo sin login, con todo guardado solo en el dispositivo.
-export const DEMO = location.hostname.endsWith('.github.io');
+// En GitHub Pages no hay servidor: acceso libre, sin usuarios, con todo guardado solo en el móvil.
+export const LOCAL = location.hostname.endsWith('.github.io');
 
 export class ApiError extends Error {
   constructor(status, message, retryAfter = 0) {
@@ -50,16 +50,16 @@ const serverApi = {
   deleteAccount: (confirm) => call('delete_account', { confirm }),
 };
 
-const demoUser = () => JSON.parse(localStorage.getItem('fitness.user') ?? 'null')
-  ?? { id: 'demo', name: 'Demo', profile: {}, needsConsent: false };
+// El id no se cambia: con él se guardan los datos de quien ya usaba la app.
+const localUser = () => ({ profile: {}, ...JSON.parse(localStorage.getItem('fitness.user') ?? '{}'), id: 'demo', name: '', needsConsent: false });
 
-const demoApi = {
-  session: async () => ({ user: demoUser() }),
-  profile: async (changes) => ({ user: { ...demoUser(), profile: { ...demoUser().profile, ...changes } } }),
+const localApi = {
+  session: async () => ({ user: localUser() }),
+  profile: async (changes) => ({ user: { ...localUser(), profile: { ...localUser().profile, ...changes } } }),
   pull: async () => ({ records: {}, serverTime: '' }),
   sync: async (records) => ({ results: records.map((r) => ({ id: r.data.id, status: 'ok' })) }),
   deleteAccount: async () => ({}),
 };
 
 /** @type {any} */
-export const api = DEMO ? demoApi : serverApi;
+export const api = LOCAL ? localApi : serverApi;

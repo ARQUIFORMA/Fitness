@@ -1,8 +1,8 @@
-import { api, DEMO } from '../api.js';
+import { api, LOCAL } from '../api.js';
 import { add, h, field, options, toast, unlockAudio, beep, flash, alertOn, setAlert } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
 import { allSources } from '../science.js';
-import { localBackup, saveFile, exportJson, restoreButton, installSheet, standalone } from './install.js';
+import { localBackup, saveFile, exportJson, restoreButton, installSheet, standalone, copyButton, pasteButton } from './install.js';
 import { parsePlaces, placesProfile } from '../adjust.js';
 import { placesEditor } from './places.js';
 
@@ -57,7 +57,7 @@ export async function render(root, ctx) {
     try {
       if (kind === 'json') await exportJson(ctx);
       else {
-        const data = DEMO ? await localBackup(ctx) : await api.export();
+        const data = LOCAL ? await localBackup(ctx) : await api.export();
         await saveFile(`fitness-${table.value}-${localDate()}.csv`, `\ufeff${toCsv(data[table.value])}`, 'text/csv');
       }
       if (pending) toast('Ojo: lo pendiente de sincronizar no va incluido');
@@ -95,10 +95,7 @@ export async function render(root, ctx) {
     !standalone() && h('section', { class: 'block' }, h('h3', {}, 'Como app en tu móvil'),
       h('button', { type: 'button', class: 'wide', id: 'install-open', onclick: () => installSheet(ctx) }, 'Ponerla en la pantalla de inicio')),
     h('section', { class: 'block' }, h('h3', {}, 'En qué se basan los consejos'), h('button', { type: 'button', id: 'profile-sources', onclick: allSources }, 'Fuentes científicas')),
-    DEMO ? h('section', { class: 'block' },
-      h('h3', {}, 'Demo'),
-      h('p', {}, 'Los datos se guardan solo en este móvil y no pasarán a la app definitiva. Exporta de vez en cuando.'))
-    : h('section', { class: 'block' },
+    !LOCAL && h('section', { class: 'block' },
       h('h3', {}, 'Sincronización'),
       h('p', {}, `${pending} pendientes · ${errors.length} con error`),
       errors.length > 0 && h('ul', { class: 'list' }, errors.map((r) => h('li', {},
@@ -107,13 +104,15 @@ export async function render(root, ctx) {
       h('button', { onclick: async () => { await ctx.sync.retryErrors(); ctx.render(); } }, 'Sincronizar ahora')),
     h('section', { class: 'block' },
       h('h3', {}, 'Tus datos'),
-      h('button', { class: 'wide', id: 'export-json', onclick: () => exportData('json') }, 'Exportar todo (JSON)'),
-      DEMO && restoreButton(ctx),
+      LOCAL && h('p', { class: 'muted small' }, 'Se guardan solo en este móvil. En iPhone, Safari y el icono de inicio van por separado: pásalos con copiar y pegar.'),
+      LOCAL && [copyButton(ctx), pasteButton(ctx)],
+      h('button', { class: 'wide', id: 'export-json', onclick: () => exportData('json') }, 'Guardar copia en un archivo'),
+      LOCAL && restoreButton(ctx),
       field('Tabla', table),
       h('button', { onclick: () => exportData('csv') }, 'Exportar tabla (CSV)'),
-      !DEMO && h('button', { id: 'logout', onclick: ctx.logout }, 'Cerrar sesión'),
-      h('details', {}, h('summary', {}, DEMO ? 'Borrar los datos de este móvil' : 'Borrar mi cuenta'),
-        h('p', {}, `Se eliminan todos tus datos ${DEMO ? 'de este móvil' : 'de la hoja'}. No se puede deshacer. Escribe BORRAR.`),
+      !LOCAL && h('button', { id: 'logout', onclick: ctx.logout }, 'Cerrar sesión'),
+      h('details', {}, h('summary', {}, LOCAL ? 'Borrar los datos de este móvil' : 'Borrar mi cuenta'),
+        h('p', {}, `Se eliminan todos tus datos ${LOCAL ? 'de este móvil' : 'de la hoja'}. No se puede deshacer. Escribe BORRAR.`),
         confirmText,
         h('button', { class: 'danger', onclick: async () => {
           if (confirmText.value !== 'BORRAR') return toast('Escribe BORRAR para confirmar');

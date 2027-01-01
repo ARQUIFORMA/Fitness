@@ -16,7 +16,9 @@ import * as A from '../js/adapt.js';
 import * as S from '../js/assess.js';
 import * as Y from '../js/plyo.js';
 import * as AD from '../js/adjust.js';
-import { parseBackup, restoreBackup } from '../js/backup.js';
+import { parseBackup, restoreBackup, describe } from '../js/backup.js';
+import { readFileSync } from 'node:fs';
+import { stamp } from '../_tools/release.mjs';
 
 test('números, 1RM y discos', () => {
   assert.equal(L.parseNum('82,5'), 82.5);
@@ -670,4 +672,50 @@ test('superman es de aguantar y los días de enfermo no se recuperan', () => {
   const week = (skip) => weekSchedule({ sessions: ['A', 'B', 'C'], days: [0, 2, 4], start: days[0], today: '2027-01-07', done: new Map([[days[0], []]]), since: days[0], skip });
   assert.equal(week(new Set()).extra.length, 1);
   assert.equal(week(new Set([days[1]])).extra.length, 0);
+});
+
+test('versión publicada al día (si falla: node _tools/release.mjs)', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const version = stamp();
+  assert.equal(JSON.parse(read('version.json')).version, version);
+  assert.ok(read('js/version.js').includes(`'${version}'`) && read('sw.js').includes(`'fitness-${version}'`));
+});
+
+test('la copia dice lo que trae', () => {
+  const r = (table, extra = {}) => ({ table, data: { id: 'x', ...extra } });
+  assert.equal(describe([r('sessions'), r('runs'), r('sets'), r('sets', { deleted: 1 }), r('marks')]), '2 entrenos, 1 serie y 1 marca');
+  assert.equal(describe([]), '');
+});
+
+test('correr por libre no da por hecha la fuerza: cuenta para el cardio o queda de más', () => {
+  const sessions = [{ type: 'fuerza', title: 'A' }, { type: 'suave', title: 'C' }, { type: 'fuerza', title: 'B' }];
+  const base = { sessions, days: [0, 2, 4], start: '2027-01-04', since: '2026-12-20' };
+  const run = (seconds, meters = 0) => ({ kind: 'run', title: 'Correr', seconds, meters });
+  // El lunes sale a correr: cuenta como el cardio y la fuerza sigue pendiente.
+  const ran = sch.weekSchedule({ ...base, today: '2027-01-05', done: new Map([['2027-01-04', [run(1800, 5000)]]]) });
+  assert.deepEqual(ran.queue.map((s) => s.title), ['A', 'B']);
+  assert.deepEqual([...ran.map].map(([d, s]) => [d, s.title]), [['2027-01-06', 'A'], ['2027-01-08', 'B']]);
+  // Otra salida sin cardio pendiente: de más, no quita nada y el día sigue libre para la fuerza.
+  const twice = sch.weekSchedule({ ...base, today: '2027-01-06', done: new Map([['2027-01-04', [run(1800)]], ['2027-01-06', [run(1200)]]]) });
+  assert.deepEqual([...twice.map].map(([d, s]) => [d, s.title]), [['2027-01-06', 'A'], ['2027-01-08', 'B']]);
+  // Un paseo de 5 minutos no cuenta; un entreno de gimnasio sí cuenta como fuerza.
+  assert.equal(sch.matchWeek(sessions, ['2027-01-04'], new Map([['2027-01-04', [run(300, 400)]]])).pending.length, 3);
+  assert.deepEqual(sch.matchWeek(sessions, ['2027-01-04'], new Map([['2027-01-04', [{ kind: 'gym', title: 'Entreno libre' }]]])).pending.map((s) => s.title), ['C', 'B']);
+});
+
+test('semana con más o menos días', () => {
+  const p = { days_week: 3 };
+  const more = { ...p, week_days: sch.setWeekTarget(p, '2027-01-04', 5) };
+  assert.deepEqual(sch.daysFor(more, '2027-01-04'), [0, 1, 2, 4, 5]);
+  assert.deepEqual(sch.daysFor(more, '2027-01-11'), [0, 2, 4]); // la siguiente, lo normal
+  assert.deepEqual(sch.daysFor({ ...p, week_days: sch.setWeekTarget(p, '2027-01-04', 2) }, '2027-01-04'), [0, 4]);
+  assert.deepEqual(sch.weekTargets({ week_days: sch.setWeekTarget(more, '2027-01-04', 0) }), {});
+  assert.deepEqual(sch.weekTargets({ week_days: 'x' }), {});
+  // La racha mide cada semana con lo que se dijo: 2 días bastan si esa semana eran 2.
+  const days = new Set(['2027-01-04', '2027-01-06', '2027-01-11', '2027-01-13', '2027-01-15']);
+  assert.equal(K.weekStreak(days, 3, '2027-01-15', new Set(), { '2027-01-04': 2 }).weeks, 2);
+  // Con cinco días y sábado, lo que queda se reparte en los días libres.
+  const s = ['A', 'B', 'C', 'D', 'E'];
+  const week = sch.weekSchedule({ sessions: s, days: [0, 2, 4], start: '2027-01-04', today: '2027-01-07', done: new Set(), fill: true });
+  assert.deepEqual([...week.map], [['2027-01-07', 'A'], ['2027-01-08', 'B'], ['2027-01-09', 'C'], ['2027-01-10', 'D']]);
 });
