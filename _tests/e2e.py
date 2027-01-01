@@ -654,6 +654,53 @@ try:
         assert len(rows("Users_Meta")) == 1
         step("borrado de cuenta elimina sus filas y conserva las del otro")
 
+        # Test inicial con la rodilla operada: nivel, plan con saltos, en qué se basa y dolor.
+        nav(other, "home")
+        other.click("#start-test")
+        other.click("text=Hombre"); other.fill("#born", "2001"); other.fill("#height", "178")
+        other.select_option("#goal", "atleta"); other.check("input[value=gimnasio]")
+        other.click("#next")
+        other.click("text=Entreno ahora"); other.click("#next")
+        other.select_option("#limit-rodilla_d", "op"); other.check("#balance")
+        nav(other, "home"); other.click("text=Test a medias. Continuar")  # no se pierde al salir
+        expect(other.locator("#limit-rodilla_d")).to_have_value("op")
+        other.click("#next")
+        expect(other.locator("[data-test=legR]")).to_be_visible()
+        expect(other.locator("[data-test=squat]")).to_have_count(0)
+        for key, value in (("push", "22"), ("plank", "75"), ("pull", "2"), ("legL", "14"), ("legR", "13"), ("run", "2100")):
+            other.fill(f"#test-{key}", value)
+        shot(other, "24-test", full=True)
+        other.click("#next")
+        expect(other.locator("#levels .block")).to_have_count(5)
+        expect(other.locator("#jumps")).to_contain_text("nivel 1")
+        clean(other); shot(other, "25-nivel", full=True)
+        other.click("#see-plan")
+        expect(other.locator("#start-test")).to_have_count(0)
+        shot(other, "26-hoy", full=True)
+        other.click("#start-today")
+        hops = other.locator("section[data-exercise='Saltitos de tobillo']")
+        expect(hops).to_be_visible()
+        other.locator("main .why").first.click()
+        expect(other.locator("#sheet")).to_contain_text("Davies")
+        other.click("#sheet [aria-label=Cerrar]")
+        clean(other); shot(other, "27-saltos")
+        mark_set(other, "Saltitos de tobillo", "", "20")
+        if other.locator("#rest").is_visible():
+            other.click("#rest-skip")
+        other.click("#finish"); other.click("#finish-anyway")
+        other.locator("#sheet .pain .chips button").nth(7).click()
+        expect(other.locator("#sheet .pain")).to_contain_text("Demasiado")
+        shot(other, "28-dolor")
+        synced(other)
+        row_when(other, "Readiness_Logs", lambda r: r.get("pain") == 7 and r.get("area") == "rodilla_d")
+        other.click("#sheet [aria-label=Cerrar]")
+        expect(other.locator("main")).to_contain_text("Con dolor")
+        nav(other, "train"); tab(other, "home")
+        other.click("#plyo .row-hit")
+        expect(other.locator("#plyo-why")).to_contain_text("con dolor o hinchazón no se salta")
+        other.click("#sheet [aria-label=Cerrar]")
+        step("test inicial: se retoma, puntúa, adapta el plan, saltos con base, dolor apuntado y saltos bloqueados")
+
         for p in (page, other):
             assert not p.errors, p.errors
         step("sin errores de consola ni violaciones de CSP")

@@ -4,6 +4,9 @@ import { localDate, parseTime, parseNum, fmtTime, bestStations, timerSteps, LABE
 import { generateWorkout, freshMuscles, hyroxTraining, stationTargets } from '../plans.js';
 import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF } from '../data.js';
 import { startWorkout, launch, pickExercise } from './workout.js';
+import { currentLimits, adaptMove } from '../adapt.js';
+import { plyoFor } from '../assess.js';
+import { why } from '../science.js';
 import { saveProfile } from './profile.js';
 
 let tab = 'routines';
@@ -129,14 +132,29 @@ function timer(ctx, [mode, title, detail, settings]) {
     } }, 'Preparar'));
 }
 
-function home(root, ctx) {
+async function home(root, ctx) {
+  const [marks, checks] = await Promise.all(['marks', 'checks'].map((t) => ctx.list(t)));
+  const p = ctx.user.profile ?? {};
+  const limits = currentLimits(p, checks);
+  // Los circuitos guiados también se adaptan a las lesiones.
+  const safe = (c) => ({ ...c, moves: c.moves.map((m) => adaptMove(m, limits)) });
+  const jumps = () => {
+    const plyo = plyoFor({ profile: p, marks, checks });
+    sheet('Pliometría', plyo.level
+      ? [h('p', { class: 'muted' }, `Nivel ${plyo.level} de 3. Calienta 10 minutos y para si pierdes la técnica o duele.`),
+        h('ul', { class: 'list' }, plyo.items.map((i) => row({ kind: 'k-home', title: i.exercise, detail: `${i.sets} series de ${i.reps}` }))),
+        h('button', { class: 'primary k-home', id: 'start-plyo', onclick: () => { closeSheet(); startWorkout(ctx, 'Pliometría', plyo.items, plyo.basis); } }, 'Empezar')]
+      : h('p', { id: 'plyo-why' }, plyo.why), why(plyo.basis.ids, plyo.basis.note, '¿En qué se basa?'));
+  };
   const minutes = (c) => Math.round(circuitSteps(c).reduce((s, x) => s + x.seconds, 0) / 60);
   const open = (c) => sheet(c.name, h('p', { class: 'muted' }, `${c.rounds} vueltas, ${c.work} s de trabajo y ${c.rest} s de descanso.`),
-    h('ul', { class: 'list' }, c.moves.map((m) => row({ kind: 'k-home', title: m }))),
-    h('button', { class: 'primary k-home', id: 'start-circuit', onclick: () => ctx.go('player', { title: c.name, kind: 'home', steps: circuitSteps(c) }) }, 'Empezar'));
+    h('ul', { class: 'list' }, safe(c).moves.map((m) => row({ kind: 'k-home', title: m }))),
+    h('button', { class: 'primary k-home', id: 'start-circuit', onclick: () => ctx.go('player', { title: c.name, kind: 'home', steps: circuitSteps(safe(c)) }) }, 'Empezar'));
   add(root, 
     heading('Cronos'),
     h('ul', { class: 'list', id: 'timers' }, TIMERS.map((t) => row({ kind: 'k-home', title: t[1], detail: t[2], onclick: () => timer(ctx, t) }))),
+    heading('Pliometría'),
+    h('ul', { class: 'list' }, row({ kind: 'k-home', title: 'Saltos con control', detail: 'Potencia y carrera, según tu test', onclick: jumps, attrs: { id: 'plyo' } })),
     heading('Circuitos'),
     h('p', { class: 'muted' }, 'Sin material. La voz te dice qué toca y cuándo descansar.'),
     h('ul', { class: 'list', id: 'circuits' }, CIRCUITS.map((c) => row({ kind: 'k-home', title: c.name, detail: `${minutes(c)} minutos, ${c.level.toLowerCase()}`, onclick: () => open(c) }))));

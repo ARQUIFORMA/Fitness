@@ -29,6 +29,14 @@ export const SOURCES = {
   rotula: ['Lenhart y col., Med Sci Sports Exerc, 2014', `${PM}23917470/`, 'Con un 10 % más de cadencia, la fuerza sobre la rótula bajó alrededor de un 14 %.'],
   grasa: ['Hodgdon y Beckett, Naval Health Research Center, 1984', 'https://apps.dtic.mil/sti/tr/pdf/ADA143890.pdf', 'Ecuaciones de la Marina de EE. UU. para estimar la grasa con perímetros y altura. Dan una cifra orientativa.'],
   grasaPeso: ['Deurenberg y col., Br J Nutr, 1991', `${PM}2043597/`, 'Estima la grasa de un adulto con su índice de masa corporal, edad y sexo, con un error típico de unos 4 puntos.'],
+  davies: ['Davies, Riemann y Manske, Int J Sports Phys Ther, 2015', `${PMC}PMC4637913/`, 'Antes de saltar: sin dolor ni hinchazón, buen equilibrio y una base de fuerza. Al empezar, de 80 a 100 apoyos por sesión, y 48–72 h entre sesiones intensas.'],
+  simetria: ['Grindem y col., Br J Sports Med, 2016', `${PMC}PMC4912389`, 'Tras operarse del cruzado, volver con la pierna operada por encima del 90 % de la sana se asoció a muchas menos lesiones nuevas.'],
+  dolor: ['Silbernagel y col., J Athl Train, 2020', `${PMC}PMC7249277`, 'Estudiado en tendón de Aquiles: un dolor leve al entrenar es asumible si al día siguiente ha vuelto a lo normal.'],
+  marines: ['Baremos de la prueba física de los marines de EE. UU.', 'https://365.military.com/military-fitness/marine-corps-fitness-requirements/usmc-pft-charts', 'Puntuaciones máximas por edad y sexo en dominadas, flexiones y 3 millas corriendo.'],
+  flexiones: ['CSEP-PATH, protocolo de flexiones (ficha de ACE)', 'https://www.acefitness.org/images/webcontent/assets/certification/ace-answers/forms/pt/36_Push-up_Assessment_Protocol.pdf', 'Categorías por edad y sexo según las flexiones seguidas.'],
+  plancha: ['Strand y col., 2014', `${PMC}PMC4096102`, 'Tiempos de plancha de universitarios, ordenados por percentiles.'],
+  vo2: ['Kaminsky y col., registro FRIEND, 2015', `${PMC}PMC4919021`, 'Valores de referencia de VO2máx en cinta por edad y sexo.'],
+  cooper: ['Cooper Institute, test de 12 minutos', 'https://www.cooperinstitute.org/blog/50-years-of-the-cooper-12-minute-run', 'La distancia recorrida en 12 minutos sirve para estimar el VO2máx.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 
@@ -43,7 +51,7 @@ function list(ids) {
 }
 
 /** Botón que enseña en qué se basa un consejo. */
-export const why = (ids) => h('button', { type: 'button', class: 'why', onclick: () => sheet('En qué se basa', list(ids)) }, 'Ver estudios');
+export const why = (ids, note, label = 'Ver estudios') => h('button', { type: 'button', class: 'why', onclick: () => sheet('En qué se basa', note && h('p', {}, note), list(ids)) }, label);
 
 export const allSources = () => sheet('Fuentes', list(Object.keys(SOURCES)),
   h('h3', {}, 'Fórmulas y convenciones'), h('ul', {}, OTHERS.map((t) => h('li', {}, t))));

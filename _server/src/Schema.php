@@ -30,7 +30,7 @@ final class Schema
     public const RULES = [
         'users' => [
             'email' => ['str', 254], 'name' => ['str', 80], 'consent_version' => ['str', 10], 'consent_at' => ['datetime'],
-            'goal' => ['enum', ['hyrox', 'recomposicion', 'fuerza', 'resistencia', 'salud']],
+            'goal' => ['enum', ['hyrox', 'recomposicion', 'fuerza', 'resistencia', 'salud', 'atleta']],
             'days_week' => ['int', 1, 7], 'session_min' => ['int', 10, 300],
             'equipment' => ['str', 100], 'injuries' => ['str', 500], 'unit' => ['enum', ['kg', 'lb']],
             // Añadidos en la versión 2. Lo nuevo va siempre al final para ampliar hojas ya creadas.

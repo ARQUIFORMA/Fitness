@@ -22,7 +22,7 @@ export async function render(root, ctx) {
   anchor ??= ctx.params.date ?? today;
   const mode = localStorage.getItem('fitness.calendar') === 'month' ? 'month' : 'week';
   const profile = ctx.user.profile ?? {};
-  const [sessions, runs, sets, marks, foods, body] = await Promise.all(['sessions', 'runs', 'sets', 'marks', 'foods', 'body'].map((t) => ctx.list(t)));
+  const [sessions, runs, sets, marks, foods, body, checks] = await Promise.all(['sessions', 'runs', 'sets', 'marks', 'foods', 'body', 'checks'].map((t) => ctx.list(t)));
   const done = activityByDay(sessions, runs, sets);
 
   // Lo previsto de cada semana se calcula una sola vez.
@@ -31,7 +31,7 @@ export async function render(root, ctx) {
     const start = weekDays(iso)[0];
     if (!weeks.has(start)) {
       const offset = Math.round((date(start).getTime() - date(weekDays(today)[0]).getTime()) / (7 * 864e5));
-      const plan = offset >= 0 && offset < 30 ? activePlan({ profile, marks, sets, today, offset }) : null;
+      const plan = offset >= 0 && offset < 30 ? activePlan({ profile, marks, sets, checks, today, offset }) : null;
       weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done }) });
     }
     const week = weeks.get(start);

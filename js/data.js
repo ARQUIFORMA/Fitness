@@ -2,7 +2,7 @@
 
 export const MUSCLES = {
   pecho: 'Pecho', espalda: 'Espalda', hombro: 'Hombro', biceps: 'Bíceps', triceps: 'Tríceps', cuadriceps: 'Cuádriceps',
-  femoral: 'Femoral', gluteo: 'Glúteo', gemelo: 'Gemelo', core: 'Core', total: 'Cuerpo entero',
+  femoral: 'Femoral', gluteo: 'Glúteo', gemelo: 'Gemelo', core: 'Core', total: 'Cuerpo entero', salto: 'Saltos (pliometría)',
 };
 
 // Dentro de cada músculo van primero los básicos: el generador los prioriza.
@@ -18,6 +18,8 @@ const BY_MUSCLE = {
   gemelo: 'Elevación de talones:m|Elevación de talones a una pierna:p|Elevación de talones sentado:m',
   core: 'Plancha:p|Elevación de piernas colgado:p|Rueda abdominal:p|Crunch en polea:c|Dead bug:p|Russian twist:p|Plancha lateral:p|Press Pallof:c|Hollow hold:p|Crunch:p',
   total: 'Peso muerto:b|Wall balls:o|Farmers carry:k|Sled push:m|Sled pull:m|Burpee broad jumps:p|Sandbag lunges:o|SkiErg:m|Remo en ergómetro:m|Thrusters:b|Burpees:p',
+  // El generador no los elige: en el plan solo salen tras el control de seguridad de plyo.js.
+  salto: 'Saltitos de tobillo:p|Salto a cajón bajo:o|Salto vertical y aterrizaje:p|Salto a cajón:o|Salto horizontal:p|Salto lateral:p|Salto desde cajón:o|Saltos a una pierna:p|Salto con rodillas al pecho:p',
 };
 const EQUIPMENT = { b: 'barra', d: 'mancuernas', m: 'maquina', c: 'polea', p: 'peso', k: 'kettlebell', g: 'banda', o: 'otro' };
 

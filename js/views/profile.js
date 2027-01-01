@@ -3,7 +3,9 @@ import { add, h, field, options, toast, download } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
 import { allSources } from '../science.js';
 
-const EQUIPMENT = { gimnasio: 'Gimnasio completo', casa: 'Casa', pista: 'Pista', piscina: 'Piscina' };
+export const GOALS = [['', 'Sin elegir'], ['atleta', 'Atleta completo (tipo militar)'], ['recomposicion', 'Perder grasa y ganar músculo'],
+  ['fuerza', 'Ganar fuerza'], ['resistencia', 'Ganar resistencia'], ['hyrox', 'HYROX'], ['salud', 'Mantenerme y salud']];
+export const EQUIPMENT = { gimnasio: 'Gimnasio completo', casa: 'Casa', pista: 'Pista', piscina: 'Piscina' };
 
 /** Guarda cambios sueltos del perfil (planes, datos corporales). */
 export async function saveProfile(ctx, changes) {
@@ -13,7 +15,7 @@ export async function saveProfile(ctx, changes) {
 
 export async function render(root, ctx) {
   const p = ctx.user.profile ?? {};
-  const goal = h('select', { id: 'goal', value: p.goal ?? '' }, options([['', 'Sin elegir'], ['hyrox', 'HYROX'], ['recomposicion', 'Recomposición'], ['fuerza', 'Fuerza'], ['resistencia', 'Resistencia'], ['salud', 'Salud']]));
+  const goal = h('select', { id: 'goal', value: p.goal ?? '' }, options(GOALS));
   const days = h('input', { id: 'days', type: 'number', min: '1', max: '7', value: String(p.days_week ?? '') });
   const minutes = h('input', { id: 'minutes', type: 'number', min: '10', max: '300', value: String(p.session_min ?? '') });
   const owned = String(p.equipment ?? '').split(',');

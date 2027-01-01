@@ -3,6 +3,7 @@ import { localDate, weekDays, working } from './logic.js';
 import { hyroxTraining, runPlan } from './plans.js';
 import { goalPlan } from './goals.js';
 import { allEntries } from './marks.js';
+import { testPlan } from './assess.js';
 
 export const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DEFAULT_DAYS = [[], [2], [1, 4], [0, 2, 4], [0, 1, 3, 5], [0, 1, 2, 4, 5], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]];
@@ -16,7 +17,19 @@ export function trainingDays(profile, count) {
 }
 
 /** Sesiones del plan activo para la semana `offset` (0 = la actual), o null si no hay plan. */
-export function activePlan({ profile, marks = [], sets = [], today = localDate(), offset = 0 }) {
+export function activePlan({ profile, marks = [], sets = [], checks = [], today = localDate(), offset = 0 }) {
+  const plan = pickPlan({ profile, marks, sets, checks, today, offset });
+  // Cada sesión lleva en qué se basa; las del test traen la suya.
+  return plan && { ...plan, sessions: plan.sessions.map((s) => ({ ...s, basis: s.basis ?? BASIS[plan.source] })) };
+}
+
+const BASIS = {
+  hyrox: { ids: ['hyrox', 'intensidad', 'fuerzaCorrer'], note: 'El reparto de sesiones y el volumen de cada semana son criterio de entrenador.' },
+  run: { ids: ['intensidad', 'intervalos', 'fuerzaCorrer'], note: 'Tus ritmos salen de tu marca con la fórmula de Riegel; el reparto es criterio de entrenador.' },
+  goal: { ids: ['acsm2026', 'maximo', 'volumen'], note: 'Las cargas salen de tu máximo estimado; la progresión semanal es criterio de entrenador.' },
+};
+
+function pickPlan({ profile, marks, sets, checks, today, offset }) {
   const count = trainingDays(profile).length;
   if (profile.hyrox_date >= today) {
     const week = hyroxTraining({ date: profile.hyrox_date, days: count, today }).weeks[offset];
@@ -33,6 +46,8 @@ export function activePlan({ profile, marks = [], sets = [], today = localDate()
     const { sessions } = goalPlan(goal, allEntries(marks, sets), { days: days.length, today, offset });
     if (sessions.length) return { source: 'goal', label: `Para tu objetivo de ${goal.exercise}`, days, sessions };
   }
+  const tested = testPlan({ profile, marks, checks, today, offset, count });
+  if (tested) return { source: 'test', label: tested.deload ? 'Según tu test. Semana suave' : 'Según tu test', days: trainingDays(profile), sessions: tested.sessions };
   return null;
 }
 

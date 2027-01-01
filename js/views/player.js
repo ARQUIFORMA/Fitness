@@ -1,13 +1,15 @@
 // Sesión guiada por tiempo con voz: series de carrera (con GPS), circuitos, estaciones y cronos.
 import { add, h, field, options, toast, speak, beep, unlockAudio, stopRest, keepAwake, empty, meter, num } from '../ui.js';
 import { fmtTime, parseNum, REASONS, gpsAccept, pathMeters, recentPace, trackStats } from '../logic.js';
+import { why as studies } from '../science.js';
+import { painAsk } from './pain.js';
 
 const isRest = (label) => /^(Descansa|Recupera|Prepárate)/.test(label);
 const minSec = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const paceText = (s) => `${minSec(s)} /km`;
 
 export function render(root, ctx) {
-  const { title, kind, steps, counter } = ctx.params;
+  const { title, kind, steps, counter, sport, basis } = ctx.params;
   if (!steps) {
     add(root, empty('Elige una sesión para empezar.'), h('button', { class: 'primary', onclick: () => ctx.go('train') }, 'Ver sesiones'));
     return;
@@ -152,10 +154,10 @@ export function render(root, ctx) {
       const meters = km.value.trim() ? Math.round(parseNum(km.value) * 1000) : 0;
       if (!(meters >= 0 && meters <= 500000)) return toast('Revisa la distancia');
       const route = stats && { splits: stats.splits.slice(0, 3000), track: stats.track.slice(0, 2500), elevation_m: stats.elevation_m };
-      if (kind === 'run') await ctx.save('runs', { type: 'run', title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, distance_m: meters, via: 'guided', ...route, ...notes() });
+      if (kind === 'run') await ctx.save('runs', { type: sport ?? 'run', title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, distance_m: meters, via: 'guided', ...route, ...notes() });
       else await ctx.save('sessions', { kind, title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, ...notes() });
       toast('Sesión guardada');
-      ctx.go('home');
+      ctx.go(ctx.load('assess') ? 'assess' : 'home');
     };
     root.replaceChildren();
     add(root, h('section', { class: 'block center' }, h('h2', {}, 'Terminado'), h('p', { class: 'clock' }, fmtTime(duration * 1000)),
@@ -163,11 +165,12 @@ export function render(root, ctx) {
       splits.length > 0 && h('ul', { class: 'bullets', id: 'done-splits' }, splits.map((t) => h('li', {}, t)))),
       kind === 'run' && field('Distancia en km (opcional)', km),
       field('¿La hiciste entera?', why),
+      painAsk(ctx),
       h('button', { class: 'primary', id: 'save-session', onclick: save }, 'Guardar sesión'),
       h('button', { class: 'wide', onclick: () => ctx.go('home') }, 'No guardar'));
   }
 
   const gpsOption = useGps && h('label', { class: 'check' }, useGps, h('span', {}, 'Grabar recorrido y ritmo con GPS'));
-  add(root, h('h3', {}, title), card, progress, gpsOption, round, main, controls);
+  add(root, h('h3', {}, title), basis && studies(basis.ids, basis.note, '¿En qué se basa?'), card, progress, gpsOption, round, main, controls);
   return () => { clearInterval(tick); release(); stopGps(); window.speechSynthesis?.cancel(); };
 }

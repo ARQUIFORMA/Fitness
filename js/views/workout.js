@@ -2,6 +2,9 @@
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, stat, empty, row, chips, startRest, stopRest, unlockAudio, keepAwake, share, num } from '../ui.js';
 import { fromKg, toKg, parseNum, localDate, suggestNext, loadCheck, platesPerSide, records, newRecords, volume, working, fmtTime, REASONS } from '../logic.js';
 import { EXERCISES, MUSCLES, TIMED } from '../data.js';
+import { adaptItems, currentLimits } from '../adapt.js';
+import { why } from '../science.js';
+import { painAsk } from './pain.js';
 import { warmupSets } from '../marks.js';
 import { guideFor } from '../guides.js';
 
@@ -35,13 +38,13 @@ function advice(last, unit) {
 const planned = (kg, reps, extra) => ({ kg, reps, ...extra, plan: { kg, reps } });
 
 /** @param {{ exercise: string, sets?: number, reps?: number, rest?: number, detail?: any[] }} plan */
-function makeItem({ exercise, sets, reps, rest = 120, detail }, history, unit) {
+function makeItem({ exercise, sets, reps, rest = 120, detail, tip }, history, unit) {
   const last = lastTime(history, exercise);
   const next = advice(last, unit);
   const count = sets ?? (working(last).length || 3);
   const target = reps === 0 ? '' : String(reps ?? (next?.reps || '')); // 0 = test: sin repeticiones previstas
   return {
-    exercise, rest, note: [...history].reverse().find((s) => s.exercise === exercise && s.setup_note)?.setup_note ?? '',
+    exercise, rest, tip, note: [...history].reverse().find((s) => s.exercise === exercise && s.setup_note)?.setup_note ?? '',
     sets: detail
       ? detail.map((s) => planned(s.kg ? String(fromKg(s.kg, unit)) : next?.weight ? String(next.weight) : '', String(s.reps), s.warmup && { warmup: true }))
       : Array.from({ length: count }, () => planned(next?.weight ? String(next.weight) : '', target)),
@@ -55,23 +58,26 @@ async function discard(ctx, state) {
   stopRest();
 }
 
-export async function startWorkout(ctx, title, plan = []) {
+export async function startWorkout(ctx, title, plan = [], basis) {
   const running = ctx.load('workout');
   if (running) {
     if (running.items.length && !confirm('Ya tienes un entreno a medias. ¿Descartarlo y empezar otro?')) return ctx.go('workout');
     await discard(ctx, running);
   }
   const history = (await ctx.list('sets')).sort(byTime);
-  ctx.keep('workout', { title, start: Date.now(), session: null, items: plan.map((p) => makeItem(p, history, unitOf(ctx))) });
+  // Todo plan pasa por las lesiones del perfil y el dolor apuntado estos días.
+  const profile = ctx.user.profile ?? {};
+  const safe = adaptItems(plan, currentLimits(profile, await ctx.list('checks')), profile.equipment);
+  ctx.keep('workout', { title, basis, start: Date.now(), session: null, items: safe.map((p) => makeItem(p, history, unitOf(ctx))) });
   ctx.go('workout');
 }
 
 /** Abre una sesión de un plan: fuerza, simulacro, lista de bloques o pasos guiados. */
 export function launch(ctx, s, kind = 'run') {
-  if (s.type === 'fuerza') return startWorkout(ctx, s.title, s.items.map((i) => (Array.isArray(i) ? { exercise: i[0], sets: i[1], reps: i[2] } : i)));
+  if (s.type === 'fuerza') return startWorkout(ctx, s.title, s.items.map((i) => (Array.isArray(i) ? { exercise: i[0], sets: i[1], reps: i[2] } : i)), s.basis);
   if (s.type === 'sim') return ctx.go('hyrox', { from: s.from, to: s.to });
   if (s.type === 'lista') return ctx.go('checklist', { title: s.title, blocks: s.blocks, sport: s.sport });
-  return ctx.go('player', { title: s.title, kind, steps: s.steps });
+  return ctx.go('player', { title: s.title, kind: s.kind ?? kind, sport: s.sport, basis: s.basis, steps: s.steps });
 }
 
 /** Buscador de ejercicios en un panel. */
@@ -350,6 +356,7 @@ export async function render(root, ctx) {
     let number = 0;
     return h('section', { class: 'block ex k-gym', 'data-exercise': item.exercise },
       h('div', { class: 'ex-head' }, h('h3', {}, item.exercise), item.superset && h('small', {}, 'Superserie'), iconButton('dots', `Opciones de ${item.exercise}`, () => menu(item))),
+      item.tip && h('p', { class: 'small tip' }, item.tip),
       next && h('p', { class: 'muted small' }, next.reps ? `${next.why}. Objetivo ${next.weight ? `${next.weight} ${unit} × ` : ''}${next.reps}.` : `${next.why}.`),
       h('div', { class: 'set titles' }, h('span', {}, ''), h('span', {}, 'Anterior'), h('span', {}, unit), h('span', {}, TIMED.has(item.exercise) ? 'Seg' : 'Reps'), h('span', {}, 'Hecha')),
       item.sets.map((set, i) => setRow(item, set, i, set.warmup ? 0 : ++number, previous)),
@@ -395,6 +402,7 @@ export async function render(root, ctx) {
       prs.length > 0 && h('ul', { class: 'list' }, prs.map((p) => row({ kind: 'k-hyrox', title: p.exercise, detail: `${what[p.kind]}: ${p.kind === 'reps' ? p.value : `${fromKg(p.value, unit)} ${unit}`}` }))),
       h('p', {}, '¿Cómo de duro ha sido? 1 es muy suave y 10 el máximo.'),
       chips(Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), null, (rpe) => saveSession({ rpe }), 'Esfuerzo de la sesión'),
+      painAsk(ctx, '¿Dolor', () => ctx.render()), // la portada de debajo ya se adapta
       field('Notas', notes),
       h('div', { class: 'buttons' },
         h('button', { onclick: () => share(`${state.title}: ${done.length} series y ${total} en ${fmtTime(duration * 1000)}.`) }, 'Compartir'),
@@ -424,7 +432,8 @@ export async function render(root, ctx) {
   }
 
   add(root,
-    h('section', {}, h('h2', {}, state.title), h('div', { class: 'stats' }, stat(clock, 'tiempo'), stat(doneSets, 'series hechas'), stat(moved, 'movidos'))),
+    h('section', {}, h('h2', {}, state.title), h('div', { class: 'stats' }, stat(clock, 'tiempo'), stat(doneSets, 'series hechas'), stat(moved, 'movidos')),
+      state.basis && why(state.basis.ids, state.basis.note, '¿En qué se basa?')),
     ...state.items.map(block),
     state.items.length === 0 && empty('Añade el primer ejercicio para empezar.'),
     h('button', { class: 'wide', id: 'add-exercise', onclick: () => pickExercise(ctx, (name) => {

@@ -86,7 +86,7 @@ async function muscles(root, ctx) {
   add(root, 
     h('p', { class: 'muted' }, 'Series por músculo en los últimos 7 días, sin calentamientos. Para ganar músculo, apunta a unas 10 o más por semana.'),
     why(['acsm2026', 'volumen']),
-    h('section', { class: 'block k-gym', id: 'muscles' }, Object.entries(MUSCLES).filter(([k]) => k !== 'total' || count[k]).map(([k, label]) => meter(count[k] ?? 0, 20, `${label} ${count[k] ?? 0}`))));
+    h('section', { class: 'block k-gym', id: 'muscles' }, Object.entries(MUSCLES).filter(([k]) => (k !== 'total' && k !== 'salto') || count[k]).map(([k, label]) => meter(count[k] ?? 0, 20, `${label} ${count[k] ?? 0}`))));
 }
 
 async function weight(root, ctx) {

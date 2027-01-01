@@ -10,6 +10,9 @@ import * as T from '../js/technique.js';
 import { joints, poseAt } from '../js/figure.js';
 import * as sch from '../js/schedule.js';
 import { GUIDES } from '../js/guides.js';
+import * as A from '../js/adapt.js';
+import * as S from '../js/assess.js';
+import * as Y from '../js/plyo.js';
 
 test('números, 1RM y discos', () => {
   assert.equal(L.parseNum('82,5'), 82.5);
@@ -429,4 +432,65 @@ test('plan activo: HYROX, carrera u objetivo, o ninguno', () => {
   assert.equal(sch.activePlan({ profile: { hyrox_date: '2027-04-01', days_week: 4 }, today }).sessions.length, 4);
   const run = sch.activePlan({ profile: { run_date: '2027-03-01', run_distance: '5k', run_ref_m: 5000, run_ref_s: 1500, weekdays: '1,5' }, today });
   assert.deepEqual([run.source, run.days, run.sessions.length], ['run', [1, 5], 2]);
+});
+
+test('lesiones: se cambia lo desaconsejado, los saltos se quitan y el dolor reciente endurece', () => {
+  const limits = A.parseLimits('rodilla_d:op,nada:x');
+  assert.deepEqual(limits, [{ area: 'rodilla_d', status: 'op' }]);
+  const items = [{ exercise: 'Sentadilla pistol', sets: 3, reps: 8 }, { exercise: 'Salto desde cajón', sets: 3, reps: 6 }, { exercise: 'Flexiones', sets: 3, reps: 10 }];
+  const safe = A.adaptItems(items, limits);
+  assert.deepEqual(safe.map((i) => i.exercise), ['Prensa de piernas', 'Flexiones']);
+  assert.match(safe[0].tip, /rodilla derecha/);
+  const sore = A.currentLimits({ limits: 'rodilla_d:op' }, [{ date: '2027-01-01', area: 'rodilla_d', pain: 7 }], '2027-01-02');
+  assert.equal(sore[0].status, 'dolor');
+  assert.equal(A.currentLimits({ limits: 'rodilla_d:op' }, [{ date: '2026-12-20', area: 'rodilla_d', pain: 7 }], '2027-01-02')[0].status, 'op');
+  assert.equal(A.adaptMove('Burpees', limits), 'Plancha');
+});
+
+test('pliometría: puertas de seguridad y apoyos por nivel', () => {
+  const screen = S.parseScreen(S.screenValue([], '0', '2027-01-01', true));
+  const base = { limits: [], values: { squat: 30 }, screen, week: 0 };
+  assert.equal(Y.plyoCheck(base).level, 1);
+  assert.equal(Y.plyoCheck({ ...base, week: 7 }).level, 2);
+  assert.equal(Y.plyoCheck({ ...base, week: 20 }).level, 3);
+  assert.equal(Y.plyoCheck({ ...base, week: 20, age: 65 }).level, 1);
+  assert.equal(Y.plyoCheck({ ...base, screen: { ...screen, balance: false } }).level, 0);
+  assert.equal(Y.plyoCheck({ ...base, screen: { ...screen, off: 2 } }).level, 0);
+  assert.equal(Y.plyoCheck({ ...base, screen: { ...screen, flagged: true } }).level, 0);
+  assert.equal(Y.plyoCheck({ ...base, limits: A.parseLimits('rodilla_d:dolor') }).level, 0);
+  const knee = { ...base, limits: A.parseLimits('rodilla_d:op') };
+  assert.equal(Y.plyoCheck(knee).level, 0); // sin comparar piernas
+  assert.match(Y.plyoCheck({ ...knee, values: { legL: 12, legR: 9 } }).why, /10 %/);
+  assert.equal(Y.plyoCheck({ ...knee, values: { legL: 12, legR: 11 }, week: 30 }).level, 2);
+  for (const [level, lo, hi] of [[1, 80, 100], [2, 100, 120], [3, 120, 140]]) {
+    const n = Y.contacts(Y.plyoItems(level));
+    assert.ok(n >= lo && n <= hi, `nivel ${level}: ${n}`);
+    assert.ok(Y.plyoItems(level).every((i) => MUSCLE_OF[i.exercise] === 'salto'), `nivel ${level}`);
+  }
+  assert.ok(Y.contacts(Y.plyoItems(1, { limits: knee.limits })) < 80);
+});
+
+test('test inicial: niveles, plan con saltos y cuestionario de salud', () => {
+  const who = { sex: 'h', age: 25 };
+  assert.equal(S.rate('push', 30, who).level, 4);
+  assert.equal(S.rate('plank', 45, who).level, 1);
+  assert.deepEqual(S.testsFor(A.parseLimits('rodilla_d:op')).ids, ['push', 'plank', 'pull', 'legL', 'legR', 'run', 'walk']);
+  assert.ok(!S.testsFor(A.parseLimits('rodilla_d:dolor')).ids.includes('run'));
+  const date = '2027-01-04';
+  const mark = (exercise, metric, more) => ({ exercise, metric, date, note: S.TEST_NOTE, ...more });
+  const marks = [mark('Flexiones', 'reps', { reps: 20 }), mark('Plancha', 'hold', { seconds: 60 }), mark('Dominadas', 'reps', { reps: 2 }),
+    mark('Levantarse a una pierna (izquierda)', 'reps', { reps: 12 }), mark('Levantarse a una pierna (derecha)', 'reps', { reps: 11 }), mark('Correr 12 minutos', 'distance', { meters: 1900 })];
+  const profile = { sex: 'h', birth_year: 2001, equipment: 'gimnasio', limits: 'rodilla_d:op', screen: S.screenValue([], '0', date, true) };
+  const plan = S.testPlan({ profile, marks, today: date, count: 3 });
+  assert.deepEqual(plan.sessions.map((s) => s.type === 'fuerza' ? 'fuerza' : 'cardio'), ['fuerza', 'cardio', 'fuerza']);
+  assert.equal(plan.sessions[0].title, 'Saltos y fuerza A: piernas, empuje y tirón');
+  assert.equal(plan.sessions[0].items[0].exercise, 'Saltitos de tobillo');
+  assert.ok(plan.sessions.every((s) => s.basis.note));
+  assert.ok(!plan.sessions.flatMap((s) => s.items ?? []).some((i) => i.exercise === 'Sentadilla'));
+  const sore = S.testPlan({ profile, marks, checks: [{ date, area: 'rodilla_d', pain: 8 }], today: date, count: 3 });
+  assert.ok(!sore.sessions.flatMap((s) => s.items ?? []).some((i) => MUSCLE_OF[i.exercise] === 'salto'));
+  assert.equal(sore.sessions[1].title, 'Bici suave');
+  const ill = S.testPlan({ profile: { ...profile, screen: S.screenValue(['corazon'], '0', date) }, marks: [], today: date, count: 3 });
+  assert.ok(ill.sessions.every((s) => s.title === 'Caminata suave'));
+  assert.equal(sch.activePlan({ profile, marks, today: date }).source, 'test');
 });
