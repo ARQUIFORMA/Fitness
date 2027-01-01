@@ -87,6 +87,7 @@ function adder(ctx, foods, meal) {
 }
 
 export async function render(root, ctx) {
+  if (ctx.params.date) { date = ctx.params.date; delete ctx.params.date; }
   date ??= localDate();
   if (date > localDate()) date = localDate();
   const foods = await ctx.list('foods');

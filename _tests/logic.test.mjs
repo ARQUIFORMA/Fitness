@@ -8,6 +8,7 @@ import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
 import { createSync } from '../js/sync.js';
 import * as T from '../js/technique.js';
 import { joints, poseAt } from '../js/figure.js';
+import * as sch from '../js/schedule.js';
 import { GUIDES } from '../js/guides.js';
 
 test('números, 1RM y discos', () => {
@@ -396,4 +397,29 @@ test('cronos: EMOM, AMRAP e intervalos', () => {
   const tabata = L.timerSteps('tabata', { work: 20, rest: 10, rounds: 8 });
   assert.equal(tabata.reduce((s, x) => s + x.seconds, 0), 10 + 8 * 20 + 7 * 10);
   assert.equal(L.timerSteps('tabata', { work: 30, rest: 0, rounds: 3 }).length, 4);
+});
+
+// ---------- Calendario ----------
+
+test('días de entreno: los elegidos mandan; si no, se reparten según cuántos', () => {
+  assert.deepEqual(sch.trainingDays({ weekdays: '4,0,2,0', days_week: 5 }), [0, 2, 4]);
+  assert.deepEqual(sch.trainingDays({ days_week: 2 }), [1, 4]);
+  assert.deepEqual(sch.trainingDays({ weekdays: 'x,9' }), [0, 2, 4]);
+});
+
+test('semana: solo reparte lo que queda, desde hoy y saltando lo hecho', () => {
+  const plan = { sessions: ['A', 'B', 'C'], days: [0, 2, 4], start: '2027-01-04' };
+  const dates = (r) => [...r.map];
+  assert.deepEqual(dates(sch.weekSchedule({ ...plan, today: '2027-01-04', done: new Set() })), [['2027-01-04', 'A'], ['2027-01-06', 'B'], ['2027-01-08', 'C']]);
+  assert.deepEqual(dates(sch.weekSchedule({ ...plan, today: '2027-01-06', done: new Set(['2027-01-04']) })), [['2027-01-06', 'B'], ['2027-01-08', 'C']]);
+  assert.deepEqual(dates(sch.weekSchedule({ ...plan, today: '2027-01-05', done: new Set() })), [['2027-01-06', 'A'], ['2027-01-08', 'B']]);
+  assert.deepEqual(dates(sch.weekSchedule({ ...plan, today: '2027-01-12', done: new Set() })), []); // semana pasada
+});
+
+test('plan activo: HYROX, carrera u objetivo, o ninguno', () => {
+  const today = '2027-01-04';
+  assert.equal(sch.activePlan({ profile: {}, today }), null);
+  assert.equal(sch.activePlan({ profile: { hyrox_date: '2027-04-01', days_week: 4 }, today }).sessions.length, 4);
+  const run = sch.activePlan({ profile: { run_date: '2027-03-01', run_distance: '5k', run_ref_m: 5000, run_ref_s: 1500, weekdays: '1,5' }, today });
+  assert.deepEqual([run.source, run.days, run.sessions.length], ['run', [1, 5], 2]);
 });

@@ -1,37 +1,35 @@
 // Portada: la semana en discos, lo que toca hoy y accesos directos.
 import { add, h, icon, row, heading, stat, meter, num } from '../ui.js';
 import { allEntries } from '../marks.js';
-import { goalPlan } from '../goals.js';
 import { markForm, goalRow } from './mark.js';
 import { weekDays, localDate, volume, fromKg, nutritionTargets, adaptiveTdee } from '../logic.js';
-import { generateWorkout, freshMuscles, runPlan, hyroxTraining } from '../plans.js';
+import { generateWorkout, freshMuscles } from '../plans.js';
+import { activePlan, weekSchedule, activityByDay, sessionKind, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
 import { MUSCLES } from '../data.js';
 import { startWorkout, launch } from './workout.js';
 
-/** Próxima sesión: plan HYROX, plan de carrera, tu objetivo o un entreno según lo descansado. */
-function today(ctx, sets, marks) {
+/** Próxima sesión: la de tu plan para hoy (o descanso) o, sin plan, un entreno según lo descansado. */
+function today(ctx, sets, marks, done) {
   const p = ctx.user.profile ?? {};
   const date = localDate();
-  const dayIndex = weekDays(date).indexOf(date);
-  const pick = (sessions) => sessions[Math.min(sessions.length - 1, Math.floor((dayIndex / 7) * sessions.length))];
-  if (p.hyrox_date >= date) {
-    const s = pick(hyroxTraining({ date: p.hyrox_date, days: Number(p.days_week) || 3 }).weeks[0].sessions);
-    return { kind: 'k-hyrox', title: s.title, detail: 'De tu plan HYROX', go: () => launch(ctx, s, 'hyrox') };
-  }
-  if (p.run_date >= date && p.run_ref_s) {
-    const plan = runPlan({ distance: p.run_distance, date: p.run_date, days: Number(p.days_week) || 3, refM: Number(p.run_ref_m), refS: Number(p.run_ref_s) });
-    const s = pick(plan.weeks[0].sessions);
-    return { kind: 'k-run', title: s.title, detail: `De tu plan de carrera, ${s.minutes} minutos`, go: () => launch(ctx, s, 'run') };
-  }
-  const goal = marks.find((m) => m.role === 'goal');
-  if (goal) {
-    const s = pick(goalPlan(goal, allEntries(marks, sets), { days: Number(goal.days) || Number(p.days_week) || 3 }).sessions);
-    if (s) return { kind: 'k-hyrox', title: s.title, detail: `Para tu objetivo de ${goal.exercise}`, go: () => launch(ctx, s, 'run') };
+  const plan = activePlan({ profile: p, marks, sets, today: date });
+  if (plan) {
+    const week = weekSchedule({ sessions: plan.sessions, days: plan.days, start: date, today: date, done });
+    const due = week.map.get(date);
+    const [nextDate, next] = [...week.map][0] ?? [null, week.queue[0] ?? plan.sessions[0]];
+    const s = due ?? next;
+    const kind = sessionKind(plan.source, s);
+    const go = () => launch(ctx, s, plan.source === 'hyrox' ? 'hyrox' : 'run');
+    if (due) return { kind: `k-${kind}`, title: s.title, detail: plan.label, go };
+    const when = nextDate ? `, el ${DAY_NAMES[weekDays(nextDate).indexOf(nextDate)]}` : '';
+    return { kind: `k-${kind}`, title: done.has(date) ? 'Hoy ya has entrenado' : 'Hoy toca descansar', detail: `Siguiente: ${s.title}${when}`, go, button: done.has(date) ? 'Hacer otra' : 'Hacerla hoy' };
   }
   const workout = generateWorkout({ history: sets, goal: p.goal, minutes: Number(p.session_min) || 45 });
   const muscles = freshMuscles(sets).slice(0, 3).map((m) => MUSCLES[m].toLowerCase()).join(', ');
   const title = sets.length ? `Toca ${muscles}` : 'Tu primer entreno';
-  return { kind: 'k-gym', title, detail: `${workout.length} ejercicios elegidos según lo que tienes descansado`, go: () => startWorkout(ctx, sets.length ? 'Entreno del día' : 'Primer entreno', workout) };
+  const rest = chosenDays(p).length && !trainingDays(p).includes(weekDays(date).indexOf(date));
+  return { kind: 'k-gym', title: rest ? 'Hoy toca descansar' : title, detail: rest ? 'Si te apetece, hay un entreno preparado' : `${workout.length} ejercicios elegidos según lo que tienes descansado`,
+    go: () => startWorkout(ctx, sets.length ? 'Entreno del día' : 'Primer entreno', workout) };
 }
 
 export async function render(root, ctx) {
@@ -48,7 +46,7 @@ export async function render(root, ctx) {
     h('div', { class: 'plates' }, week.filter((x) => localDate(x.at) === day).slice(0, 4).map((x) => h('i', { class: `plate k-${x.kind}` }))),
     h('small', {}, 'LMXJVSD'[i]))));
 
-  const plan = today(ctx, sets, marks);
+  const plan = today(ctx, sets, marks, activityByDay(sessions, runs, sets));
   const goals = marks.filter((m) => m.role === 'goal');
   const entries = goals.length ? allEntries(marks, sets) : [];
   const kg = [...body].sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.weight_kg;
@@ -60,10 +58,11 @@ export async function render(root, ctx) {
   add(root, 
     h('p', { class: 'muted' }, new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })),
     h('section', { class: 'block' }, plates,
-      h('div', { class: 'stats' }, stat(String(week.length), week.length === 1 ? 'entreno' : 'entrenos'), stat(num(km, 1), 'km'), stat(num(fromKg(moved, unit)), `${unit} movidos`))),
+      h('div', { class: 'stats' }, stat(String(week.length), week.length === 1 ? 'entreno' : 'entrenos'), stat(num(km, 1), 'km'), stat(num(fromKg(moved, unit)), `${unit} movidos`)),
+      h('button', { class: 'wide', id: 'open-calendar', onclick: () => ctx.go('calendar') }, 'Ver calendario')),
     heading('Hoy toca'),
     h('section', { class: `block tagged ${plan.kind}` }, h('h3', {}, plan.title), h('p', { class: 'muted' }, plan.detail),
-      h('button', { class: `primary ${plan.kind}`, id: 'start-today', onclick: plan.go }, 'Empezar')),
+      h('button', { class: `primary ${plan.kind}`, id: 'start-today', onclick: plan.go }, plan.button ?? 'Empezar')),
     goals.length > 0 && [heading('Mis objetivos'), h('ul', { class: 'list', id: 'home-goals' }, goals.slice(0, 4).map((g) => goalRow(ctx, g, entries)))],
     heading('Empezar otra cosa'),
     h('div', { class: 'actions' },

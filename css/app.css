@@ -191,3 +191,25 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 .tips li { border-left: 4px solid var(--green); padding-left: 10px; }
 .tips li.fix { border-left-color: var(--yellow); }
 .tips p { margin: 0; }
+
+/* Calendario */
+.cal-week { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cal-week button { width: 100%; display: grid; grid-template-columns: 48px 1fr; gap: 10px; align-items: start; text-align: left; background: var(--surface); padding: 10px; }
+.cal-week .today button { outline: 2px solid var(--ink); }
+.cal-day { display: flex; flex-direction: column; align-items: center; }
+.cal-day strong { font-size: 22px; }
+.cal-day small, .cal-act small { color: var(--muted); }
+.cal-acts { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-self: center; }
+.cal-act { display: flex; flex-direction: column; border-left: 6px solid var(--k); padding-left: 8px; }
+.cal-act.planned { border-left-style: dotted; }
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head { text-align: center; color: var(--muted); font-size: 13px; }
+.cal-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 60px; padding: 4px 0; background: var(--surface); border-radius: 10px; }
+.cal-cell.today { outline: 2px solid var(--ink); }
+.cal-dots { display: flex; flex-direction: column; gap: 2px; }
+.cal-dots .plate { width: 24px; height: 7px; }
+.plate.planned { background: none; border: 2px dotted var(--k, var(--muted)); }
+.cal-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-legend .plate { width: 18px; height: 8px; }
+.chips.days button { flex: 1; min-width: 0; }

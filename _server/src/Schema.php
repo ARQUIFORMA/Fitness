@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Esquema único: define columnas de la hoja y validación de entrada. */
 final class Schema
 {
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     public const COMMON = ['id', 'user_id', 'created_at_utc', 'updated_at_utc', 'synced_at_utc', 'source', 'external_id', 'schema_version', 'deleted'];
 
@@ -18,6 +18,7 @@ final class Schema
         'routines' => 'Routines',
         'foods' => 'Nutrition_Logs',
         'marks' => 'Marks',
+        'checks' => 'Readiness_Logs',
         'audit' => 'Audit_Log',
     ];
 
@@ -38,6 +39,9 @@ final class Schema
             'hyrox_date' => ['date'], 'hyrox_goal_s' => ['int', 3000, 20000],
             'run_distance' => ['enum', ['5k', '10k', '21k', '42k']], 'run_date' => ['date'],
             'run_ref_m' => ['int', 500, 50000], 'run_ref_s' => ['int', 150, 30000],
+            // Versión 4: días de entreno (0 = lunes), limitaciones, cribado de salud y preferencias de comida.
+            'weekdays' => ['str', 20], 'limits' => ['str', 300], 'screen' => ['str', 100],
+            'diet' => ['str', 200], 'food_view' => ['enum', ['numeros', 'sencillo']],
         ],
         'sessions' => [
             'kind' => ['enum', ['gym', 'hyrox', 'home'], null, true], 'title' => ['str', 80],
@@ -74,12 +78,18 @@ final class Schema
             'date' => ['date', null, null, true], 'meal' => ['enum', ['desayuno', 'comida', 'merienda', 'cena'], null, true],
             'name' => ['str', 120, null, true], 'grams' => ['num', 0, 5000], 'kcal' => ['num', 0, 10000, true],
             'protein_g' => ['num', 0, 1000], 'carbs_g' => ['num', 0, 1000], 'fat_g' => ['num', 0, 1000],
+            'veg_g' => ['num', 0, 5000],
         ],
         'marks' => [
             'exercise' => ['str', 80, null, true], 'metric' => ['enum', ['weight', 'reps', 'time', 'hold', 'distance'], null, true],
             'date' => ['date', null, null, true], 'role' => ['enum', ['mark', 'goal']],
             'weight_kg' => ['num', 0, 1000], 'reps' => ['int', 0, 10000], 'seconds' => ['num', 0, 1000000], 'meters' => ['num', 0, 1000000],
             'note' => ['str', 120], 'due' => ['date'], 'days' => ['int', 1, 7],
+        ],
+        // Cómo estás: antes de entrenar o después de una sesión. Escalas 1-3 y dolor 0-10.
+        'checks' => [
+            'date' => ['date', null, null, true], 'sleep' => ['int', 1, 3], 'energy' => ['int', 1, 3],
+            'soreness' => ['int', 1, 3], 'pain' => ['int', 0, 10], 'area' => ['str', 30], 'note' => ['str', 200],
         ],
         'audit' => ['action' => ['str', 30], 'result' => ['str', 30], 'ip_hash' => ['str', 32]],
     ];

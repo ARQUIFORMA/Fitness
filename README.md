@@ -79,6 +79,7 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **Tutoriales:** figura animada de 10 ejercicios y de la carrera (cómo hacerlo, error común y tu vídeo a cámara lenta para compararte; el vídeo no sale del móvil) y grasa corporal con cinta métrica.
 - **Análisis de tu vídeo (IA en el móvil):** sentadilla, peso muerto, zancadas, flexiones, plancha, dominadas, press militar, remo y carrera. Cuenta repeticiones, mide ángulos y cadencia, dice qué mejorar y dibuja tus articulaciones. Usa MediaPipe Pose (`vendor/pose-0.5`, unos 15 MB que se bajan al usarlo la primera vez); el vídeo no sale del móvil. La CSP permite solo compilar WebAssembly (`wasm-unsafe-eval`).
 - **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas. En las sesiones guiadas el GPS (se puede quitar) muestra tu ritmo, avisa si vas lento o rápido y guarda el ritmo real de cada tramo.
+- **Calendario:** semana o mes, con lo hecho y lo previsto en tus días de entreno; toca un día para ver entrenos, comida y peso.
 - **En casa y HYROX:** circuitos guiados por voz, cronos EMOM, AMRAP (cuenta rondas) y Tabata, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
 

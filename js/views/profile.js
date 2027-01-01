@@ -51,7 +51,7 @@ export async function render(root, ctx) {
   }
 
   async function localData() {
-    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods', 'marks'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
+    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods', 'marks', 'checks'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
     return { profile: ctx.user.profile ?? {}, ...Object.fromEntries(tables) };
   }
 

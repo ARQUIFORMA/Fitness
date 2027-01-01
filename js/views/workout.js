@@ -366,9 +366,13 @@ export async function render(root, ctx) {
     const done = working(mine);
     const skipped = mine.filter((s) => s.status === 'skipped' && !s.warmup);
     const id = state.session;
-    const saveSession = async (changes) => {
-      const session = (await ctx.list('sessions')).find((s) => s.id === id);
-      if (session) await ctx.save('sessions', { ...session, ...changes });
+    // En cola: esfuerzo y notas seguidos no se pisan al guardar.
+    const saveSession = (changes) => {
+      writes = writes.then(async () => {
+        const session = (await ctx.list('sessions')).find((s) => s.id === id);
+        if (session) await ctx.save('sessions', { ...session, ...changes });
+      }).catch((e) => toast(e.message));
+      return writes;
     };
     const duration = Math.min(86400, Math.round((Date.now() - state.start) / 1000));
     await saveSession({ duration_s: duration });

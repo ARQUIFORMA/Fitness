@@ -271,7 +271,7 @@ test('Perfil ampliado: se guarda, se borra un plan y se rechazan valores raros',
 
 test('Hoja de la versión anterior: amplía columnas sin perder datos', function () use ($keys, $certs, $tmp) {
     $fake = new FakeSheets();
-    $old = array_slice(Schema::columns('users'), 0, -10); // cabeceras de la versión 1
+    $old = array_slice(Schema::columns('users'), 0, -15); // cabeceras de la versión 1
     eq(end($old), 'unit');
     $id = uuid_from_bytes(hash('sha256', 'google:sub-javi@example.com', true));
     $row = array_fill(0, count($old), '');
@@ -311,6 +311,27 @@ test('Marcas, objetivos y series saltadas: se validan, se guardan y amplían la 
     $got = $c->call('GET', 'pull')->data['records'];
     eq([$got['marks'][0]['seconds'], $got['marks'][0]['days'], $got['sets'][0]['reason'], $got['sets'][0]['plan_kg']], [80.5, 3, 'molestia', 80]);
     eq(count($c->call('GET', 'export')->data['marks']), 1);
+});
+
+test('Versión 4: calendario, limitaciones y registros de estado', function () use ($keys, $certs, $tmp) {
+    $fake = new FakeSheets();
+    $old = array_slice(Schema::columns('foods'), 0, -1); // cabeceras de la versión 3
+    eq(end($old), 'fat_g');
+    $fake->tabs = ['Nutrition_Logs' => ['id' => 5, 'rows' => [$old], 'cols' => 26]];
+    $c = new Client($fake, "$tmp/n", $certs);
+    $c->login('javi@example.com', $keys['private']);
+    $r = $c->call('POST', 'profile', ['weekdays' => '0,2,4', 'limits' => 'rodilla_d:lca', 'food_view' => 'sencillo']);
+    eq([$r->status, $r->data['user']['profile']['weekdays'], $r->data['user']['profile']['limits']], [200, '0,2,4', 'rodilla_d:lca']);
+    eq($c->call('POST', 'profile', ['food_view' => 'otro'])->status, 400);
+    $base = fn () => ['id' => uuid_from_bytes(random_bytes(16)), 'created_at_utc' => now_iso(), 'updated_at_utc' => now_iso()];
+    $check = $base() + ['date' => '2027-01-01', 'pain' => 3, 'area' => 'rodilla_d', 'sleep' => 2];
+    eq(sync_one($c, $check, 'checks')['status'], 'ok');
+    eq(sync_one($c, ['pain' => 11] + $check, 'checks')['status'], 'rejected');
+    eq(sync_one($c, $base() + ['date' => '2027-01-01', 'meal' => 'cena', 'name' => 'Ensalada', 'kcal' => 200, 'veg_g' => 160], 'foods')['status'], 'ok');
+    eq($fake->tabs['Nutrition_Logs']['rows'][0], Schema::columns('foods'));
+    $got = $c->call('GET', 'pull')->data['records'];
+    eq([$got['checks'][0]['pain'], $got['foods'][0]['veg_g']], [3, 160]);
+    eq(count($c->call('GET', 'export')->data['checks']), 1);
 });
 
 test('Configuración: se rechaza dentro de public_html', function () use ($tmp) {
