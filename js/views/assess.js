@@ -4,7 +4,9 @@ import { parseNum, localDate, fmtTime } from '../logic.js';
 import { AREAS, STATUS, parseLimits, formatLimits } from '../adapt.js';
 import { SCREEN, TIME_OFF, TESTS, TEST_NOTE, LEVELS, testsFor, screenValue, parseScreen, latestTest, capacities, plyoFor } from '../assess.js';
 import { why } from '../science.js';
-import { saveProfile, GOALS, EQUIPMENT } from './profile.js';
+import { saveProfile, GOALS } from './profile.js';
+import { parsePlaces, placesProfile } from '../adjust.js';
+import { placesEditor } from './places.js';
 
 const STEPS = ['Sobre ti', 'Tu salud', 'Lesiones y molestias', 'Pruebas'];
 const MAX = { reps: 300, hold: 900, distance: 6000 };
@@ -16,7 +18,7 @@ function fresh(p) {
   const flags = String(p.screen ?? '').split('|')[0].split('+').filter((f) => SCREEN.some(([id]) => id === f));
   return {
     step: 0, sex: p.sex ?? '', born: String(p.birth_year ?? ''), height: String(p.height_cm ?? ''), goal: p.goal ?? '', days: Number(p.days_week) || 3,
-    equipment: String(p.equipment ?? '').split(',').filter(Boolean), flags, off: String(screen.off), balance: screen.balance,
+    places: parsePlaces(p), flags, off: String(screen.off), balance: screen.balance,
     limits: Object.fromEntries(parseLimits(p.limits).map((l) => [l.area, l.status])), values: {},
   };
 }
@@ -55,6 +57,7 @@ export async function render(root, ctx) {
     if (test || parseScreen(profile.screen).flagged) return results(root, ctx, test, marks, checks);
     state = fresh(profile);
   }
+  state.places ??= parsePlaces(profile);
   const timers = new Set();
   const keep = () => ctx.keep('assess', state);
   const go = (step) => { state.step = step; keep(); ctx.go('assess'); };
@@ -114,7 +117,7 @@ export async function render(root, ctx) {
       select('goal', 'Tu objetivo', state.goal, GOALS, (v) => { state.goal = v; }),
       pick('Días a la semana que puedes entrenar', [2, 3, 4, 5, 6].map((n) => [n, String(n)]), 'days'),
       h('p', {}, 'Dónde puedes entrenar'),
-      Object.entries(EQUIPMENT).map(([id, label]) => check(label, state.equipment.includes(id), (on) => toggle(state.equipment, id, on), { value: id }))],
+      placesEditor(state.places, keep)],
     () => [h('p', { class: 'muted' }, 'Marca lo que sea verdad. Si no es nada de esto, sigue.'),
       SCREEN.map(([id, label]) => check(label, state.flags.includes(id), (on) => toggle(state.flags, id, on), { value: id })),
       pick('¿Cuánto llevas sin entrenar?', TIME_OFF, 'off')],
@@ -131,7 +134,7 @@ export async function render(root, ctx) {
     if (!state.sex) return 'Elige el sexo';
     if (!(Number.isInteger(year) && year >= 1920 && year <= 2015)) return 'Escribe tu año de nacimiento';
     if (!(cm >= 100 && cm <= 250)) return 'La altura va en centímetros';
-    return state.equipment.length ? null : 'Marca dónde puedes entrenar';
+    return state.places.some((x) => x.on) ? null : 'Marca dónde puedes entrenar';
   };
 
   async function finish() {
@@ -146,7 +149,7 @@ export async function render(root, ctx) {
     if (!state.flags.length && !Object.keys(values).length) return toast('Haz al menos una prueba para ajustar el plan');
     try {
       await saveProfile(ctx, { sex: state.sex, birth_year: Number(state.born), height_cm: Math.round(parseNum(state.height)), goal: state.goal, days_week: state.days,
-        equipment: state.equipment.join(','), limits: formatLimits(limits()), screen: screenValue(state.flags, state.off, localDate(), state.balance) });
+        ...placesProfile(state.places), limits: formatLimits(limits()), screen: screenValue(state.flags, state.off, localDate(), state.balance) });
     } catch (e) {
       return toast(e.status ? e.message : 'Necesitas conexión para guardar el test');
     }

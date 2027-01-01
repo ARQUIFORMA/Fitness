@@ -6,7 +6,7 @@ import { h, toast, icon, closeSheet, alertOn, setAlert, paintSound } from './ui.
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
 const TABS = { home: ['Hoy', 'home'], train: ['Entrenar', 'dumbbell'], run: ['Correr', 'run'], food: ['Comida', 'food'], progress: ['Progreso', 'chart'] };
 // Pantallas sin pestaña propia: [pestaña que queda marcada, título]
-const SUB = { workout: ['train', 'Entreno'], player: ['train', 'Guiado'], hyrox: ['train', 'Simulacro'], checklist: ['train', 'Sesión'], guide: ['train', 'Técnica'], bodyfat: ['progress', 'Grasa corporal'], mark: ['progress', 'Marca'], calendar: ['home', 'Calendario'], assess: ['home', 'Test inicial'], profile: [null, 'Perfil'], reps: ['progress', 'Apuntar'] };
+const SUB = { workout: ['train', 'Entreno'], player: ['train', 'Guiado'], hyrox: ['train', 'Simulacro'], checklist: ['train', 'Sesión'], guide: ['train', 'Técnica'], bodyfat: ['progress', 'Grasa corporal'], mark: ['progress', 'Marca'], calendar: ['home', 'Calendario'], assess: ['home', 'Test inicial'], profile: [null, 'Perfil'], reps: ['progress', 'Apuntar'], adjust: ['home', 'Ajustar'] };
 const PENDING = [['workout', 'workout', 'Tienes un entreno a medias. Continuar'], ['assess', 'assess', 'Test a medias. Continuar'],
   ['hyrox', 'hyrox', 'Simulacro en marcha. Continuar'], ['gps', 'run', 'Grabación sin terminar. Continuar'], ['checklist', 'checklist', 'Sesión a medias. Continuar']];
 const CACHE_KEY = 'fitness.user';

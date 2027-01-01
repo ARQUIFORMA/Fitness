@@ -47,14 +47,20 @@ function pickPlan({ profile, marks, sets, checks, today, offset }) {
     const { sessions } = goalPlan(goal, allEntries(marks, sets), { days: days.length, today, offset });
     if (sessions.length) return { source: 'goal', label: `Para tu objetivo de ${goal.exercise}`, days, sessions };
   }
-  const tested = testPlan({ profile, marks, checks, today, offset, count });
-  if (tested) return { source: 'test', label: tested.deload ? 'Según tu test. Semana suave' : 'Según tu test', days: trainingDays(profile), sessions: tested.sessions };
+  const tested = testPlan({ profile, marks, sets, checks, today, offset, count });
+  if (tested) {
+    const from = tested.starter ? 'Rutina de arranque para tu objetivo (haz el test para afinarla)' : profile.goal ? 'Según tu objetivo y tu test' : 'Según tu test';
+    // La rutina de arranque va con pocas series: no se anuncia como semana exigente.
+    const label = tested.focus && !tested.starter ? `${from}. Semana ${tested.cycle + 1} de 5: ${tested.focus}` : from;
+    return { source: 'test', label, days: trainingDays(profile), sessions: tested.sessions };
+  }
   return null;
 }
 
 /** Color de cada sesión según lo que se hace en ella. */
 export function sessionKind(source, s) {
   if (s.type === 'fuerza') return 'gym';
+  if (s.type === 'circuito') return 'home';
   if (['series', 'suave', 'umbral', 'larga'].includes(s.type)) return 'run';
   return source === 'hyrox' ? 'hyrox' : 'run';
 }
@@ -63,20 +69,24 @@ export function sessionKind(source, s) {
  * Fechas de la semana que empieza en `start` → sesión prevista. En la semana actual
  * solo se reparte lo que queda, desde hoy, saltando los días en que ya se ha entrenado.
  * Con `since`, lo previsto que se ha saltado desde entonces se recupera en días libres (`extra`).
+ * Los días de `skip` (enfermo) no cuentan: ni se entrena ni se recuperan.
  */
-export function weekSchedule({ sessions, days, start, today, done, since = null }) {
+export function weekSchedule({ sessions, days, start, today, done, since = null, skip = new Set() }) {
   const dates = weekDays(start);
   if (dates[6] < today) return { map: new Map(), queue: [], missed: [], extra: [] };
   const current = dates.includes(today);
   const queue = sessions.slice(current ? dates.filter((d) => done.has(d)).length : 0);
-  const planned = days.map((i) => dates[i]);
+  const planned = days.map((i) => dates[i]).filter((d) => !skip.has(d));
   const slots = planned.filter((d) => d >= today && !done.has(d));
   const missed = current && since ? planned.filter((d) => d < today && d >= since && !done.has(d)) : [];
-  const spare = dates.filter((d) => d >= today && !done.has(d) && !slots.includes(d));
+  const spare = dates.filter((d) => d >= today && !done.has(d) && !slots.includes(d) && !skip.has(d));
   const extra = spare.slice(0, Math.max(0, Math.min(missed.length, queue.length - slots.length)));
   const all = [...slots, ...extra].sort();
   return { map: new Map(all.slice(0, queue.length).map((d, i) => [d, queue[i]])), queue, missed, extra };
 }
+
+/** Días marcados como enfermo. */
+export const sickDays = (checks) => new Set(checks.filter((c) => c.note === 'enfermo').map((c) => c.date));
 
 /** Desde cuándo cuentan los días saltados: la primera actividad o el día siguiente al primer test. */
 export function planStart(done, marks) {

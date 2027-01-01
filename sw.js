@@ -1,12 +1,13 @@
 // Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
-const CACHE = 'fitness-v16';
+const CACHE = 'fitness-v17';
 // El detector de postura pesa unos 15 MB: se guarda aparte al usarlo por primera vez y no se vuelve a bajar.
 const VENDOR = 'fitness-pose-0.5';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js', 'js/data.js', 'js/plans.js', 'js/marks.js', 'js/goals.js', 'js/science.js', 'js/figure.js', 'js/guides.js', 'js/technique.js', 'js/pose.js',
   'js/views/login.js', 'js/views/home.js', 'js/views/train.js', 'js/views/workout.js', 'js/views/player.js', 'js/views/run.js',
   'js/views/food.js', 'js/views/progress.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js', 'js/views/mark.js', 'js/views/checklist.js', 'js/views/guide.js', 'js/views/bodyfat.js', 'js/schedule.js', 'js/views/calendar.js',
-  'js/adapt.js', 'js/assess.js', 'js/plyo.js', 'js/views/assess.js', 'js/views/pain.js', 'js/stats.js', 'js/views/totals.js', 'js/backup.js', 'js/views/install.js', 'js/views/reps.js'];
+  'js/adapt.js', 'js/assess.js', 'js/plyo.js', 'js/views/assess.js', 'js/views/pain.js', 'js/stats.js', 'js/views/totals.js', 'js/backup.js', 'js/views/install.js', 'js/views/reps.js',
+  'js/adjust.js', 'js/views/adjust.js', 'js/views/places.js', 'js/views/goal.js'];
 const PATHS = new Set(SHELL.map((p) => new URL(p, location.href).pathname));
 
 self.addEventListener('install', (event) => {

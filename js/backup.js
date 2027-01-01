@@ -10,7 +10,8 @@ const NEEDS = {
 
 // Los mismos campos de perfil que admite el servidor (_server/src/App.php).
 const PROFILE = ['goal', 'days_week', 'session_min', 'equipment', 'injuries', 'unit', 'sex', 'birth_year', 'height_cm', 'activity',
-  'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s', 'weekdays', 'limits', 'screen', 'diet', 'food_view'];
+  'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s', 'weekdays', 'limits', 'screen', 'diet', 'food_view', 'places', 'plan_edits'];
+const LONG = { places: 1500, plan_edits: 8000 }; // textos JSON, más largos que el resto
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const filled = (v) => typeof v === 'string' && v !== '';
@@ -31,7 +32,7 @@ export function parseBackup(text) {
     }
   }
   const profile = Object.fromEntries(Object.entries(isObject(data.profile) ? data.profile : {})
-    .filter(([k, v]) => PROFILE.includes(k) && ((typeof v === 'string' && v !== '' && v.length <= 500) || Number.isFinite(v))));
+    .filter(([k, v]) => PROFILE.includes(k) && ((typeof v === 'string' && v !== '' && v.length <= (LONG[k] ?? 500)) || Number.isFinite(v))));
   return { profile, records, bad };
 }
 

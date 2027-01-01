@@ -258,3 +258,24 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 .stepper input { width: 120px; text-align: center; font: 700 34px var(--display); }
 .rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rounds input { padding: 8px 4px; text-align: center; font-weight: 600; }
+
+/* Sesión a la vista, editor y lugares de entreno */
+.plan-list { margin: 0 0 12px; padding-left: 20px; font-size: 15px; }
+.plan-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.edit-grid label { display: block; min-width: 0; }
+.edit-grid input { width: 100%; }
+.place { border-bottom: 1px solid var(--line); padding: 4px 0 8px; margin-bottom: 8px; }
+.place .title-row .check { flex: 1; min-width: 0; margin: 0; }
+.place details summary { font-size: 14px; color: var(--muted); min-height: 32px; cursor: pointer; }
+.place .chips { margin-top: 8px; }
+.add-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.add-row input { flex: 1; min-width: 0; }
+.sheet-body > button.wide, .sheet-body > section { margin-bottom: 10px; }
+.fix-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.fix-row small { width: 58px; flex: none; color: var(--muted); }
+.fix-row input { flex: 1; min-width: 0; }
+.moves { list-style: none; margin: 0 0 8px; padding: 0; }
+.moves li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.moves li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.moves li button { flex: none; min-height: 40px; padding: 4px 12px; font-size: 15px; font-weight: 500; }

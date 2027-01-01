@@ -58,8 +58,35 @@ const avoided = (limit) => {
 /** Lesión que desaconseja el ejercicio, o null si no hay ninguna. */
 export const limitFor = (exercise, limits) => limits.find((l) => avoided(l).includes(exercise)) ?? null;
 
-/** Con material de gimnasio (o sin indicar) vale todo; si no, peso corporal y bandas. */
-const available = (name, equipment) => !equipment || equipment.includes('gimnasio') || ['peso', 'banda'].includes(EQUIPMENT_OF[name] ?? 'peso');
+/** Necesitan una barra fija o paralelas. */
+const BAR = ['Dominadas', 'Elevación de piernas colgado', 'Fondos en paralelas'];
+
+/** Con gimnasio (o sin indicar) vale todo; si no, peso corporal, bandas y lo que haya en tus lugares. */
+export function available(name, equipment) {
+  const owned = String(equipment ?? '').split(',').filter(Boolean);
+  if (!owned.length || owned.includes('gimnasio')) return true;
+  const kind = EQUIPMENT_OF[name] ?? 'peso';
+  if (BAR.includes(name)) return owned.includes('barrafija');
+  if (kind === 'kettlebell' && owned.includes('mancuernas')) return true; // una mancuerna hace el mismo papel
+  return kind === 'peso' || kind === 'banda' || owned.includes(kind) || (kind === 'polea' && owned.includes('maquina'));
+}
+
+/** Cambia lo que no se puede hacer con este material por algo del mismo músculo. */
+export function fitPlace(items, equipment, limits = []) {
+  const used = new Set(items.map((i) => i.exercise));
+  return items.flatMap((item) => {
+    if (available(item.exercise, equipment)) return [item];
+    const muscle = MUSCLE_OF[item.exercise];
+    const ok = (name) => !used.has(name) && MUSCLE_OF[name] !== 'salto' && !limitFor(name, limits) && available(name, equipment);
+    const exercise = (FALLBACK[muscle] ?? []).find(ok) ?? EXERCISES.find((e) => e.muscle === muscle && ok(e.name))?.name ?? LAST_RESORT.find(ok);
+    if (!exercise) return [];
+    used.add(exercise);
+    return [{
+      exercise, rest: item.rest, sets: item.sets, reps: TIMED.has(exercise) ? 30 : TIMED.has(item.exercise) ? 10 : item.reps,
+      tip: `En lugar de ${item.exercise} (aquí no hay material)`,
+    }];
+  });
+}
 
 /**
  * Cambia lo desaconsejado por algo seguro del mismo grupo. Cada cambio lleva `tip` con el motivo;

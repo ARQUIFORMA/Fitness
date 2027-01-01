@@ -57,7 +57,7 @@ Columnas comunes: `id` (clave, UUID v4) · `user_id` (índice lógico) · `creat
 
 | Pestaña | Columnas propias |
 |---|---|
-| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s |
+| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s, weekdays, limits, screen, diet, food_view, places, plan_edits |
 | `Sessions` | kind (gym/hyrox/home), title, started_at_utc, duration_s, rpe, notes |
 | `Strength_Sets` | session_id, exercise, set_index, reps, weight_kg, rpe, rir, rest_s, superset, setup_note, done_at_utc, warmup, status (done/partial/skipped), reason, plan_reps, plan_kg |
 | `Marks` | exercise, metric, date, role (mark/goal), weight_kg, reps, seconds, meters, note, due, days |
@@ -84,6 +84,7 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **Apunta lo que haces:** al acabar cada ejercicio de una sesión guiada pones las repeticiones o los segundos, y puedes cambiarlo por uno parecido. Al terminar se revisa todo antes de guardar, y una sesión de hoy o de ayer se puede apuntar después. Todo suma en el historial.
 - **Totales y constancia:** repeticiones, kilos y kilómetros por semana, mes y año, reto de superar la semana pasada, racha por semanas, días saltados que se recuperan y avisos para el calendario del móvil.
 - **Test inicial y plan adaptado:** pruebas guiadas, nivel frente a referencias publicadas, ejercicios que cambian según lesiones y dolor apuntado, y pliometría solo cuando se cumplen los requisitos. Cada sesión dice en qué se basa. Orienta, no diagnostica.
+- **Rutina según tu objetivo:** cada objetivo reparte fuerza, carrera y circuitos a su manera; las repeticiones y los ejercicios cambian por semanas (bloques de 5, con descarga) y suben con lo que registras. «Ajustar a hoy»: poco tiempo, flojo, enfermo, molestia u otro sitio. Series, reps y tiempos editables, lugares de entreno propios, comparador de objetivos y corrección de lo apuntado.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso. Picoteo y suplementos por unidades (chocolatina, bombón, magnesio…) en cualquier momento del día. Grasa corporal y gasto diario calculados solos (con cinta o, sin ella, por peso, altura, edad y sexo), con dibujo de dónde medir.
 
 - **Silencio con avisos visuales:** botón de altavoz para quitar pitidos y voz; los cambios de tramo, la cuenta atrás, el fin del descanso y el ritmo se avisan con colores a pantalla completa (menos de 2 destellos por segundo; color fijo si reduces el movimiento).

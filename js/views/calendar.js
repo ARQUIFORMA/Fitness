@@ -1,7 +1,8 @@
 // Calendario: semana o mes, con lo hecho y lo previsto.
 import { add, h, iconButton, segmented, row, sheet, closeSheet, toast, empty, field, download, num } from '../ui.js';
 import { localDate, weekDays, fmtTime } from '../logic.js';
-import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
+import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, sickDays, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
+import { prepare, preview } from './adjust.js';
 import { reminderIcs } from '../stats.js';
 import { currentLimits } from '../adapt.js';
 import { parseScreen } from '../assess.js';
@@ -30,6 +31,7 @@ export async function render(root, ctx) {
   const rest = currentLimits(profile, checks).some((l) => l.status === 'dolor') || parseScreen(profile.screen).flagged;
   const since = rest ? null : planStart(done, marks);
 
+  const skip = sickDays(checks);
   // Lo previsto de cada semana se calcula una sola vez.
   const weeks = new Map();
   const planned = (iso) => {
@@ -37,7 +39,7 @@ export async function render(root, ctx) {
     if (!weeks.has(start)) {
       const offset = Math.round((date(start).getTime() - date(weekDays(today)[0]).getTime()) / (7 * 864e5));
       const plan = offset >= 0 && offset < 30 ? activePlan({ profile, marks, sets, checks, today, offset }) : null;
-      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done, since }) });
+      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done, since, skip }) });
     }
     const week = weeks.get(start);
     const s = week?.map.get(iso);
@@ -47,22 +49,27 @@ export async function render(root, ctx) {
   const training = (iso) => trainingDays(profile).includes((date(iso).getDay() + 6) % 7);
   /** Día previsto que ya pasó sin entrenar y no se ha compensado en otro de esa semana. */
   const lost = (iso) => {
-    if (!since || iso >= today || iso < since || !training(iso) || done.has(iso)) return false;
+    if (!since || iso >= today || iso < since || !training(iso) || done.has(iso) || skip.has(iso)) return false;
     const days = weekDays(iso);
-    return days.filter((d) => done.has(d)).length < days.filter((d) => d >= since && d <= iso && training(d)).length;
+    return days.filter((d) => done.has(d)).length < days.filter((d) => d >= since && d <= iso && training(d) && !skip.has(d)).length;
   };
 
   const go = (next) => { anchor = next; ctx.render(); };
   const open = (iso) => {
     const acts = done.get(iso) ?? [];
     const plan = planned(iso);
+    const ready = plan && prepare(ctx, plan.session, checks, iso).session;
     const eaten = foods.filter((f) => f.date === iso);
     const kg = body.find((b) => b.date === iso)?.weight_kg;
     sheet(capital(text(iso, { weekday: 'long', day: 'numeric', month: 'long' })),
       acts.length > 0 && h('ul', { class: 'list' }, acts.map((a) => row({ kind: `k-${a.kind}`, title: name(a), detail: info(a) || KINDS[a.kind] }))),
-      plan && h('section', { class: `block tagged k-${plan.kind}` }, h('h3', {}, plan.session.title), h('p', { class: 'muted' }, plan.label),
-        h('button', { class: `primary k-${plan.kind}`, id: 'day-start', onclick: () => { closeSheet(); launch(ctx, plan.session, plan.kind === 'gym' ? 'home' : plan.kind); } }, iso === today ? 'Empezar' : 'Hacerla hoy')),
-      !acts.length && !plan && empty(iso < today ? 'Sin actividad apuntada.' : training(iso) ? 'Día de entreno.' : 'Descanso.'),
+      plan && h('section', { class: `block tagged k-${plan.kind}` }, h('h3', {}, ready.title), h('p', { class: 'muted' }, plan.label),
+        plan.session.purpose && h('p', { class: 'small' }, plan.session.purpose),
+        h('ul', { class: 'plan-list', id: 'day-list' }, preview(ready).map((x) => h('li', {}, x))),
+        h('button', { class: `primary k-${plan.kind}`, id: 'day-start', onclick: () => { closeSheet(); launch(ctx, ready, plan.kind === 'gym' ? 'home' : plan.kind); } }, iso === today ? 'Empezar' : 'Hacerla hoy'),
+        iso >= today && (plan.session.items || plan.session.steps) && h('button', { type: 'button', class: 'wide', id: 'day-edit', onclick: () => { closeSheet(); ctx.go('adjust', { session: plan.session, date: iso, kind: plan.kind === 'gym' ? 'home' : plan.kind }); } }, 'Cambiar series, reps o minutos')),
+      skip.has(iso) && h('p', {}, 'Marcaste que estabas enfermo: no cuenta como día saltado.'),
+      !acts.length && !plan && !skip.has(iso) && empty(iso < today ? 'Sin actividad apuntada.' : training(iso) ? 'Día de entreno.' : 'Descanso.'),
       eaten.length > 0 && h('p', {}, `Comida: ${num(eaten.reduce((s, f) => s + f.kcal, 0))} kcal y ${num(eaten.reduce((s, f) => s + (f.protein_g || 0), 0))} g de proteína.`),
       kg && h('p', {}, `Peso: ${num(kg, 1)} kg.`),
       iso <= today && h('button', { class: 'wide', onclick: () => ctx.go('food', { date: iso }) }, 'Ver o apuntar la comida'));
@@ -82,7 +89,7 @@ export async function render(root, ctx) {
           h('span', { class: 'cal-acts' },
             acts.map((a) => h('span', { class: `cal-act k-${a.kind}` }, h('strong', {}, name(a)), info(a) && h('small', {}, info(a)))),
             plan && h('span', { class: `cal-act planned k-${plan.kind}` }, h('strong', {}, plan.session.title), h('small', {}, plan.tag)),
-            !acts.length && !plan && h('span', { class: lost(iso) ? 'cal-lost' : 'muted' }, lost(iso) ? 'Saltado' : iso < today ? 'Sin actividad' : training(iso) ? 'Entreno' : 'Descanso'))));
+            !acts.length && !plan && h('span', { class: lost(iso) ? 'cal-lost' : 'muted' }, skip.has(iso) ? 'Enfermo' : lost(iso) ? 'Saltado' : iso < today ? 'Sin actividad' : training(iso) ? 'Entreno' : 'Descanso'))));
     }));
   }
 

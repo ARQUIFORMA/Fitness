@@ -2,7 +2,7 @@
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat } from '../ui.js';
 import { localDate, parseTime, parseNum, fmtTime, bestStations, timerSteps, LABELS, STATIONS } from '../logic.js';
 import { generateWorkout, freshMuscles, hyroxTraining, stationTargets } from '../plans.js';
-import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF, parseMove } from '../data.js';
+import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF, parseMove, circuitSteps } from '../data.js';
 import { startWorkout, launch, pickExercise } from './workout.js';
 import { currentLimits, adaptMove } from '../adapt.js';
 import { plyoFor } from '../assess.js';
@@ -96,14 +96,6 @@ async function generate(root, ctx) {
       h('button', { class: 'wide', onclick: () => { gen.seed++; make(); } }, 'Dame otro'));
   }
 }
-
-const circuitSteps = (c) => {
-  const moves = Array.from({ length: c.rounds }, () => c.moves).flat();
-  return [{ label: 'Prepárate', seconds: 10 }, ...moves.flatMap((m, i) => [
-    { label: m, seconds: c.work, exercise: m },
-    ...(i < moves.length - 1 ? [{ label: `Descansa. Siguiente: ${moves[i + 1]}`, seconds: c.rest }] : []),
-  ])];
-};
 
 /** @type {[string, string, string, [string, string, number, number, number][]][]} */
 const TIMERS = [

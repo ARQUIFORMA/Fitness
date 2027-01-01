@@ -271,7 +271,7 @@ test('Perfil ampliado: se guarda, se borra un plan y se rechazan valores raros',
 
 test('Hoja de la versión anterior: amplía columnas sin perder datos', function () use ($keys, $certs, $tmp) {
     $fake = new FakeSheets();
-    $old = array_slice(Schema::columns('users'), 0, -15); // cabeceras de la versión 1
+    $old = array_slice(Schema::columns('users'), 0, -17); // cabeceras de la versión 1
     eq(end($old), 'unit');
     $id = uuid_from_bytes(hash('sha256', 'google:sub-javi@example.com', true));
     $row = array_fill(0, count($old), '');

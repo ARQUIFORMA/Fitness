@@ -29,7 +29,7 @@ export const EXERCISES = Object.entries(BY_MUSCLE).flatMap(([muscle, list]) => l
 }));
 export const MUSCLE_OF = Object.fromEntries(EXERCISES.map((e) => [e.name, e.muscle]));
 /** Ejercicios que se miden en segundos en lugar de repeticiones. */
-export const TIMED = new Set(['Plancha', 'Plancha lateral', 'Plancha lateral izquierda', 'Plancha lateral derecha', 'Sentadilla isométrica', 'Paso del oso', 'Hollow hold', 'Farmers carry']);
+export const TIMED = new Set(['Plancha', 'Plancha lateral', 'Plancha lateral izquierda', 'Plancha lateral derecha', 'Sentadilla isométrica', 'Paso del oso', 'Hollow hold', 'Farmers carry', 'Superman']);
 
 const day = (name, text) => ({ name, items: text.split('|').map((x) => { const [e, s, r] = x.split(':'); return [e, Number(s), Number(r)]; }) });
 
@@ -55,7 +55,7 @@ export const PROGRAMS = [
     day('Empuje y tirón', 'Sled push:6:1|Sled pull:6:1|Press militar:3:8|Remo con mancuerna:3:10|Burpee broad jumps:3:10')] },
   { name: 'Calistenia', note: '3 días. Solo tu cuerpo y una barra.', days: [
     day('Empuje', 'Flexiones:4:12|Fondos en banco:3:12|Flexiones pica:3:8|Plancha:3:45'),
-    day('Tirón', 'Dominadas:4:6|Remo invertido:4:10|Superman:3:15|Hollow hold:3:30'),
+    day('Tirón', 'Dominadas:4:6|Remo invertido:4:10|Superman:3:20|Hollow hold:3:30'),
     day('Pierna', 'Sentadilla al aire:4:20|Zancadas:3:12|Puente de glúteo:3:20|Elevación de talones a una pierna:3:15')] },
 ];
 
@@ -92,6 +92,15 @@ export const EXTRAS = [
 ];
 /** Se apuntan para llevar la cuenta; no aportan calorías apreciables. */
 export const SUPPLEMENTS = [['Magnesio', 'pastilla'], ['Creatina', 'toma'], ['Vitamina D', 'pastilla'], ['Omega 3', 'cápsula'], ['Multivitamínico', 'pastilla'], ['Otro suplemento', 'toma']];
+
+/** Tramos de un circuito para la sesión guiada. */
+export function circuitSteps({ rounds, work, rest, moves }) {
+  const all = Array.from({ length: rounds }, () => moves).flat();
+  return [{ label: 'Prepárate', seconds: 10 }, ...all.flatMap((m, i) => [
+    { label: m, seconds: work, exercise: m },
+    ...(i < all.length - 1 ? [{ label: `Descansa. Siguiente: ${all[i + 1]}`, seconds: rest }] : []),
+  ])];
+}
 
 // Parecidos: para cambiar sobre la marcha por algo del mismo estilo.
 const FAMILIES = [

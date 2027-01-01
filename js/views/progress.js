@@ -1,6 +1,7 @@
 // Progreso: historial, marcas y objetivos, volumen por músculo y peso corporal.
-import { add, h, sheet, closeSheet, segmented, heading, row, empty, stat, meter, share, shortDate, num } from '../ui.js';
-import { fromKg, volume, working, fmtTime, LABELS, REASONS } from '../logic.js';
+import { add, h, sheet, closeSheet, segmented, heading, row, empty, stat, meter, share, shortDate, num, toast } from '../ui.js';
+import { fromKg, toKg, parseNum, volume, working, fmtTime, LABELS, REASONS } from '../logic.js';
+import { parseDuration } from '../adjust.js';
 import { MUSCLES, MUSCLE_OF, TIMED } from '../data.js';
 import { allEntries, groups, value } from '../marks.js';
 import { why, allSources } from '../science.js';
@@ -17,6 +18,42 @@ async function history(root, ctx) {
   const unit = ctx.user.profile?.unit || 'kg';
   const [sessions, runs, sets, splits, marks] = await Promise.all(['sessions', 'runs', 'sets', 'splits', 'marks'].map((t) => ctx.list(t)));
 
+  /** Corregir repeticiones, segundos o kilos ya apuntados. Con 0 se quita la serie. */
+  function fix(session, own) {
+    const names = [...new Set(own.map((s) => s.exercise))];
+    const inputs = new Map();
+    const box = (value, label, attrs = {}) => h('input', { inputmode: 'numeric', autocomplete: 'off', value, 'aria-label': label, ...attrs });
+    const blocks = names.map((name) => h('section', { class: 'block', 'data-fix': name }, h('h3', {}, name),
+      h('p', { class: 'muted small' }, TIMED.has(name) ? 'Segundos (o minutos:segundos)' : own.some((s) => s.exercise === name && s.weight_kg) ? `Repeticiones y ${unit}` : 'Repeticiones'),
+      own.filter((s) => s.exercise === name).map((s, i) => {
+        const reps = box(String(s.reps), `${name}, serie ${i + 1}`, { class: 'fix-reps' });
+        const shown = String(fromKg(s.weight_kg || 0, unit));
+        const kg = s.weight_kg ? box(shown, `${name}, ${unit} de la serie ${i + 1}`, { class: 'fix-kg', inputmode: 'decimal' }) : null;
+        inputs.set(s, { reps, kg, shown });
+        return h('div', { class: 'fix-row' }, h('small', {}, s.warmup ? 'Calentar' : `Serie ${i + 1}`), reps, kg);
+      })));
+    const save = async (e) => {
+      const changes = [];
+      for (const [s, { reps, kg, shown }] of inputs) {
+        const value = TIMED.has(s.exercise) ? parseDuration(reps.value) : /^\s*\d+\s*$/.test(reps.value) ? Number(reps.value) : null;
+        const weight = kg && kg.value !== shown ? parseNum(kg.value) : null;
+        if (value === null || value > 500 || (weight !== null && !(weight >= 0 && toKg(weight, unit) <= 500))) return toast('Revisa los números');
+        if (value !== s.reps || weight !== null) changes.push([s, value, weight]);
+      }
+      e.target.disabled = true;
+      for (const [s, value, weight] of changes) {
+        if (value === 0) { await ctx.remove(s.id); continue; }
+        const { _status, ...row } = s;
+        await ctx.save('sets', { ...row, reps: value, ...(weight !== null && { weight_kg: toKg(weight, unit) }) });
+      }
+      closeSheet();
+      ctx.render();
+      toast(changes.length ? 'Corregido' : 'Sin cambios');
+    };
+    sheet('Corregir lo apuntado', h('p', { class: 'muted' }, 'Cambia el número. Con 0 se quita la serie.'), blocks,
+      h('button', { type: 'button', class: 'primary', id: 'fix-save', onclick: save }, 'Guardar cambios'));
+  }
+
   function open(session) {
     const own = sets.filter((s) => s.session_id === session.id).sort(byTime);
     const times = splits.filter((s) => s.session_id === session.id).sort((a, b) => a.seq - b.seq);
@@ -32,6 +69,7 @@ async function history(root, ctx) {
       names.length > 0 && h('ul', { class: 'list' }, names.map((n) => row({ kind: 'k-gym', title: n, detail: own.filter((s) => s.exercise === n).map(describe).join(', ') }))),
       times.length > 0 && h('ul', { class: 'list' }, times.map((s) => row({ kind: 'k-hyrox', title: LABELS[s.segment], right: h('strong', {}, fmtTime(s.duration_ms)) }))),
       !own.length && session.kind !== 'gym' && h('button', { class: 'primary k-home', id: 'add-reps', onclick: () => ctx.go('reps', { id: session.id }) }, 'Apuntar repeticiones'),
+      own.some((s) => s.status !== 'skipped') && h('button', { type: 'button', class: 'wide', id: 'fix-sets', onclick: () => fix(session, own.filter((s) => s.status !== 'skipped')) }, 'Corregir lo apuntado'),
       names.length > 0 && h('button', { class: 'primary k-gym', onclick: () => startWorkout(ctx, title, names.map((n) => ({ exercise: n, sets: own.filter((s) => s.exercise === n && !s.warmup).length || 1 }))) }, 'Repetir este entreno'),
       h('div', { class: 'buttons' },
         h('button', { onclick: () => share(`${title}, ${shortDate(session.started_at_utc)}: ${names.map((n) => `${n} (${own.filter((s) => s.exercise === n).map(describe).join(', ')})`).join('; ') || fmtTime((session.duration_s || 0) * 1000)}`) }, 'Compartir'),

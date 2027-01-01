@@ -42,6 +42,8 @@ final class Schema
             // Versión 4: días de entreno (0 = lunes), limitaciones, cribado de salud y preferencias de comida.
             'weekdays' => ['str', 20], 'limits' => ['str', 300], 'screen' => ['str', 100],
             'diet' => ['str', 200], 'food_view' => ['enum', ['numeros', 'sencillo']],
+            // Versión 5: lugares de entreno y cambios a mano de las sesiones (JSON).
+            'places' => ['str', 1500], 'plan_edits' => ['str', 8000],
         ],
         'sessions' => [
             'kind' => ['enum', ['gym', 'hyrox', 'home'], null, true], 'title' => ['str', 80],

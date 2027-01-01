@@ -467,7 +467,8 @@ try:
         shot(page, "12b-extras")
         page.keyboard.press("Escape")
         synced(page)
-        extras = [r for r in rows("Nutrition_Logs") if r["meal"] == "extra"]
+        # De noche, lo añadido con «Añadir comida» también cae en extras: aquí se miran los apuntados por unidades.
+        extras = [r for r in rows("Nutrition_Logs") if r["meal"] == "extra" and "×" in r["name"]]
         assert sorted(r["name"] for r in extras) == ["Bombón × 2", "Magnesio × 1 (300 mg)"], extras
         step("extras: bombones por unidades y suplemento anotado sin calorías")
 
@@ -892,6 +893,114 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         synced(other)
         assert any(r.get("exercise") == "Press banca" for r in rows("Strength_Sets")), rows("Strength_Sets")
         step("empezar otro entreno no borra las series apuntadas")
+
+        # Rutina según objetivo: lugares propios, ajustes de hoy, cambios a mano y correcciones.
+        ana_ctx, ana = open_app(browser, "ana@example.com")
+        consent(ana)
+        ana.click("#me")
+        ana.select_option("#goal", "atleta"); ana.fill("#days", "7")
+        ana.fill("#place-name", "Parque"); ana.click("#add-place")
+        park = ana.locator("[data-place=Parque]")
+        park.get_by_role("button", name="Barra de dominadas o paralelas").click()
+        expect(park.locator("summary")).to_contain_text("barra de dominadas")
+        ana.locator("[data-place='Gimnasio completo'] input[type=checkbox]").check()
+        shot(ana, "40-lugares", full=True)
+        ana.click("#save-profile")
+        expect(ana.locator("#toast")).to_contain_text("Perfil guardado")
+        saved = json.loads(row_when(ana, "Users_Meta", lambda r: r.get("email") == "ana@example.com" and r.get("places"))["places"])
+        assert saved[-1] == {"id": "", "n": "Parque", "on": True, "g": ["barrafija"]}, saved
+
+        nav(ana, "home")
+        card = ana.locator("#today-card")
+        expect(card.locator("#today-list li").first).to_be_visible()
+        expect(ana.locator("#goal-card h3")).to_contain_text("Atleta")
+        shot(ana, "41-hoy-objetivo", full=True)
+        plan = card.locator("#today-list").inner_text()
+        ana.click("#adjust-today"); shot(ana, "42-ajustar")
+        ana.locator("#short").get_by_role("button", name="15 min").click()
+        expect(card.locator("h3")).to_contain_text("(15 min)")
+        assert card.locator("#today-list").inner_text() != plan
+        ana.click("#adjust-today"); ana.click("#variant-clear")
+        expect(card.locator("h3")).not_to_contain_text("min)")
+        ana.click("#adjust-today"); ana.click("#sick")
+        ana.click("#sick-rest")
+        expect(card.locator("h3")).to_have_text("Hoy descansa")
+        row_when(ana, "Readiness_Logs", lambda r: r.get("note") == "enfermo")
+        ana.click("#better")
+        expect(card.locator("h3")).to_contain_text("(prueba suave)")
+        ana.click("#adjust-today"); ana.click("#variant-clear")
+        step("hoy: se ve lo que toca, versión de 15 minutos, enfermo y vuelta suave")
+
+        ana.click("#adjust-today"); ana.click("text=Cambiar series, reps o minutos")
+        first = ana.locator("#editor [data-item]").first
+        name = first.get_attribute("data-item")
+        first.locator("input.sets").fill("5")
+        shot(ana, "43-editar", full=True)
+        ana.click("#edit-keep")
+        expect(card.locator("#today-list")).to_contain_text(f"{name} 5×")
+        row_when(ana, "Users_Meta", lambda r: r.get("email") == "ana@example.com" and name in str(r.get("plan_edits")))
+
+        nav(ana, "home"); ana.click("#open-calendar")
+        ana.locator(".cal-week li.today button").click()
+        expect(ana.locator("#day-list")).to_contain_text(f"{name} 5×")
+        expect(ana.locator("#day-edit")).to_be_visible()
+        shot(ana, "44-dia")
+        ana.click("#sheet [aria-label=Cerrar]")
+        step("editar series y reps: se guarda para siempre y se ve en el calendario")
+
+        nav(ana, "home"); ana.click("#compare-goals")
+        expect(ana.locator("#sheet [data-goal]")).to_have_count(6)
+        shot(ana, "45-comparar")
+        ana.locator("#sheet [data-goal=fuerza] button").click()
+        expect(ana.locator("#goal-card h3")).to_have_text("Ganar fuerza")
+        step("objetivos: se comparan y el plan cambia al elegir otro")
+
+        ana.click("#start-today")
+        block = ana.locator("section[data-exercise]").first
+        exercise = block.get_attribute("data-exercise")
+        mark_set(ana, exercise, "20", "8")
+        ana.click("#finish")
+        if ana.locator("#finish-anyway").is_visible():
+            ana.click("#finish-anyway")
+        expect(ana.locator("#sheet")).to_contain_text("Entreno guardado")
+        ana.click("#sheet [aria-label=Cerrar]")
+        synced(ana)
+        nav(ana, "progress")
+        ana.locator("#history .row-hit").first.click()
+        ana.click("#fix-sets")
+        ana.locator(f"[data-fix='{exercise}'] input.fix-reps").first.fill("11")
+        shot(ana, "46-corregir")
+        ana.click("#fix-save")
+        expect(ana.locator("#toast")).to_contain_text("Corregido")
+        synced(ana)
+        row_when(ana, "Strength_Sets", lambda r: r.get("exercise") == exercise and r.get("reps") == 11)
+        step("historial: las repeticiones apuntadas se pueden corregir")
+
+        nav(ana, "home"); ana.click("#open-calendar")
+        ana.click("[aria-label='Semana siguiente']")
+        walk = ana.locator(".cal-week li button", has_text="Caminata").first
+        walk.click(); ana.click("#day-edit")
+        ana.locator("#editor input.block-time").first.fill("50")
+        shot(ana, "47-editar-tiempo")
+        ana.click("#edit-day")
+        expect(ana.locator("#toast")).to_contain_text("Guardado para ese día")
+        walk.click()
+        expect(ana.locator("#day-list")).to_contain_text("50:00")
+        ana.click("#sheet [aria-label=Cerrar]")
+        circuit = ana.locator(".cal-week li button", has_text="Circuito").first
+        circuit.click(); ana.click("#day-edit")
+        ana.fill("#edit-rounds", "2")
+        shot(ana, "48-editar-circuito", full=True)
+        ana.click("#edit-day")
+        circuit.click()
+        expect(ana.locator("#day-list")).to_contain_text("2 rondas")
+        ana.click("#sheet [aria-label=Cerrar]")
+        nav(ana, "home"); ana.click("#adjust-today"); ana.click("#sore")
+        ana.select_option("#pain-area", "rodilla_d"); ana.click("#pain-some")
+        expect(ana.locator("#toast")).to_contain_text("Hoy en suave")
+        row_when(ana, "Readiness_Logs", lambda r: r.get("pain") == 4 and r.get("area") == "rodilla_d")
+        step("tiempos y rondas editables por día; una molestia leve pone la sesión en suave")
+        assert not ana.errors, ana.errors
 
         for p in (page, other):
             assert not p.errors, p.errors

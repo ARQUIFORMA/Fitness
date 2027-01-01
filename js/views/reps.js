@@ -54,7 +54,7 @@ export async function saveRecords(ctx, sessionId, records) {
   }
 }
 
-const isGuided = (title = '') => CIRCUITS.some((c) => c.name === title) || /^(AMRAP|EMOM|Intervalos) /.test(title);
+const isGuided = (title = '') => CIRCUITS.some((c) => c.name === title) || /^(AMRAP|EMOM|Intervalos|Circuito:) /.test(title);
 
 /** Aviso en la portada: una sesión de hoy o de ayer guardada sin ninguna repetición. */
 export function recordCard(ctx, sessions, sets) {
@@ -80,7 +80,7 @@ export async function render(root, ctx) {
     return;
   }
   const limits = currentLimits(ctx.user.profile ?? {}, checks);
-  const circuit = CIRCUITS.find((c) => c.name === session.title);
+  const circuit = CIRCUITS.find((c) => c.name === session.title || session.title?.startsWith(`Circuito: ${c.name}`));
   const at = new Date(Date.parse(session.started_at_utc) + (session.duration_s || 0) * 1000).toISOString();
   const records = circuit ? Array.from({ length: circuit.rounds }, () => circuit.moves).flat().map((m) => ({ exercise: adaptMove(m, limits), value: '', at })) : [];
   const save = async (e) => {

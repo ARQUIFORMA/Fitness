@@ -3,10 +3,11 @@ import { add, h, field, options, toast, unlockAudio, beep, flash, alertOn, setAl
 import { toCsv, localDate } from '../logic.js';
 import { allSources } from '../science.js';
 import { localBackup, saveFile, exportJson, restoreButton, installSheet, standalone } from './install.js';
+import { parsePlaces, placesProfile } from '../adjust.js';
+import { placesEditor } from './places.js';
 
 export const GOALS = [['', 'Sin elegir'], ['atleta', 'Atleta completo (tipo militar)'], ['recomposicion', 'Perder grasa y ganar músculo'],
   ['fuerza', 'Ganar fuerza'], ['resistencia', 'Ganar resistencia'], ['hyrox', 'HYROX'], ['salud', 'Mantenerme y salud']];
-export const EQUIPMENT = { gimnasio: 'Gimnasio completo', casa: 'Casa', pista: 'Pista', piscina: 'Piscina' };
 
 /** Guarda cambios sueltos del perfil (planes, datos corporales). */
 export async function saveProfile(ctx, changes) {
@@ -19,8 +20,7 @@ export async function render(root, ctx) {
   const goal = h('select', { id: 'goal', value: p.goal ?? '' }, options(GOALS));
   const days = h('input', { id: 'days', type: 'number', min: '1', max: '7', value: String(p.days_week ?? '') });
   const minutes = h('input', { id: 'minutes', type: 'number', min: '10', max: '300', value: String(p.session_min ?? '') });
-  const owned = String(p.equipment ?? '').split(',');
-  const equipment = Object.keys(EQUIPMENT).map((k) => h('input', { type: 'checkbox', value: k, checked: owned.includes(k) }));
+  const places = parsePlaces(p);
   const injuries = h('textarea', { id: 'injuries', maxlength: '500', value: p.injuries ?? '' });
   const unit = h('select', { id: 'unit', value: p.unit || 'kg' }, options([['kg', 'Kilos'], ['lb', 'Libras']]));
   const theme = h('select', { id: 'theme', value: localStorage.getItem('fitness.theme') ?? 'auto', onchange: () => {
@@ -45,7 +45,7 @@ export async function render(root, ctx) {
       await saveProfile(ctx, {
         sex: sex.value, birth_year: year, height_cm: cm, activity: activity.value,
         goal: goal.value, days_week: days.value ? Number(days.value) : '', session_min: minutes.value ? Number(minutes.value) : '',
-        equipment: equipment.filter((c) => c.checked).map((c) => c.value).join(','), injuries: injuries.value.trim(), unit: unit.value,
+        ...placesProfile(places), injuries: injuries.value.trim(), unit: unit.value,
       });
       toast('Perfil guardado');
     } catch (e) {
@@ -80,7 +80,7 @@ export async function render(root, ctx) {
       h('h3', {}, ctx.user.name || 'Tu perfil'),
       field('Objetivo', goal),
       h('div', { class: 'grid' }, field('Días por semana', days), field('Minutos por sesión', minutes)),
-      h('fieldset', {}, h('legend', {}, 'Equipamiento'), equipment.map((c) => h('label', { class: 'check' }, c, EQUIPMENT[c.value]))),
+      h('h3', {}, 'Dónde puedes entrenar'), placesEditor(places),
       h('h3', {}, 'Para calcular tus calorías'),
       h('div', { class: 'grid' }, field('Sexo', sex), field('Año de nacimiento', born), field('Altura (cm)', height), field('Actividad diaria', activity)),
       field('Lesiones o limitaciones', injuries),

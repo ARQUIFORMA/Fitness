@@ -15,6 +15,7 @@ import { GUIDES } from '../js/guides.js';
 import * as A from '../js/adapt.js';
 import * as S from '../js/assess.js';
 import * as Y from '../js/plyo.js';
+import * as AD from '../js/adjust.js';
 import { parseBackup, restoreBackup } from '../js/backup.js';
 
 test('números, 1RM y discos', () => {
@@ -581,4 +582,92 @@ test('parecidos para cambiar un ejercicio y movimientos de un crono', () => {
   assert.deepEqual(parseMove('200 m remo'), { exercise: '200 m remo', count: null });
   assert.deepEqual(parseMove('Flexión'), { exercise: 'Flexiones', count: null });
   assert.ok(TIMED.has('Plancha lateral izquierda') && TIMED.has('Sentadilla isométrica'));
+});
+
+const planMarks = (date) => [['Flexiones', 'reps', { reps: 20 }], ['Plancha', 'hold', { seconds: 60 }], ['Dominadas', 'reps', { reps: 5 }], ['Correr 12 minutos', 'distance', { meters: 2400 }]]
+  .map(([exercise, metric, more]) => ({ exercise, metric, date, note: S.TEST_NOTE, ...more }));
+const strengthItems = (plan) => plan.sessions.filter((s) => s.items).flatMap((s) => s.items).filter((i) => MUSCLE_OF[i.exercise] !== 'salto');
+
+test('rutina: cambia con el objetivo, con las semanas y con lo que registras', () => {
+  const date = '2027-01-04';
+  const base = { sex: 'h', birth_year: 1995, equipment: 'gimnasio', screen: S.screenValue([], '0', date, true) };
+  const week = (goal, offset = 0, more = {}) => S.testPlan({ profile: { ...base, goal }, marks: planMarks(date), today: date, count: 4, offset, ...more });
+  const shape = (p) => JSON.stringify(p.sessions.map((s) => [s.type, s.items?.filter((i) => MUSCLE_OF[i.exercise] !== 'salto').map((i) => [i.reps, i.rest])]));
+  assert.equal(new Set(['atleta', 'fuerza', 'resistencia', 'salud', 'recomposicion'].map((g) => shape(week(g)))).size, 5);
+  assert.ok(strengthItems(week('fuerza', 2)).some((i) => i.reps <= 5 && i.rest >= 150));
+  assert.ok(strengthItems(week('resistencia', 2)).some((i) => !TIMED.has(i.exercise) && i.reps >= 15 && i.rest <= 60));
+  const signature = (p) => JSON.stringify(p.sessions.map((s) => [s.title, s.items?.map((i) => [i.exercise, i.sets, i.reps]), s.steps?.map((x) => x.seconds)]));
+  assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].map((o) => signature(week('atleta', o)))).size, 7, 'ninguna semana repite la anterior');
+  assert.equal(week('atleta', 4).deload, true);
+  const names = (p) => new Set(strengthItems(p).map((i) => i.exercise));
+  assert.notDeepEqual([...names(week('fuerza', 5))], [...names(week('fuerza', 0))], 'en el bloque siguiente cambian los principales');
+  const pushups = (p) => strengthItems(p).find((i) => i.exercise === 'Flexiones').reps;
+  const better = week('atleta', 0, { sets: [set('Flexiones', `${date}T10:00:00.000Z`, 40)] });
+  assert.ok(pushups(better) > pushups(week('atleta')), 'lo registrado sube las repeticiones');
+  assert.equal(S.testPlan({ profile: base, marks: [], today: date }), null);
+  const starter = S.testPlan({ profile: { ...base, goal: 'fuerza' }, marks: [], today: date, count: 3 });
+  assert.ok(starter.starter && strengthItems(starter).every((i) => i.sets <= 3));
+  assert.ok(!starter.sessions.flatMap((s) => s.items ?? []).some((i) => MUSCLE_OF[i.exercise] === 'salto'));
+});
+
+test('lugares: solo tu material', () => {
+  const date = '2027-01-04';
+  const list = AD.parsePlaces({ equipment: 'casa' });
+  assert.deepEqual(list.filter((p) => p.on).map((p) => p.n), ['Casa']);
+  list.push({ id: '', n: 'Parque', on: true, g: ['barrafija', 'nada'] });
+  const saved = AD.placesProfile(list);
+  assert.equal(saved.equipment, 'casa,barrafija');
+  assert.deepEqual(AD.parsePlaces(saved).at(-1), { id: '', n: 'Parque', on: true, g: ['barrafija'] });
+  assert.ok(!A.available('Press banca', 'casa') && !A.available('Dominadas', 'casa') && A.available('Dominadas', 'casa,barrafija'));
+  const home = S.testPlan({ profile: { sex: 'h', goal: 'atleta', ...saved, screen: S.screenValue([], '0', date, true) }, marks: planMarks(date), today: date, count: 3 });
+  assert.ok(strengthItems(home).every((i) => A.available(i.exercise, saved.equipment)), 'nada que necesite material que no hay');
+  const fitted = A.fitPlace([{ exercise: 'Press banca', sets: 3, reps: 8 }], 'casa');
+  assert.equal(MUSCLE_OF[fitted[0].exercise], 'pecho');
+  assert.match(fitted[0].tip, /En lugar de Press banca/);
+});
+
+test('ajustes de hoy y cambios a mano', () => {
+  assert.equal(AD.parseDuration('1:30'), 90);
+  assert.equal(AD.parseDuration('90'), 90);
+  assert.equal(AD.parseDuration('20', 'min'), 1200);
+  assert.equal(AD.parseDuration('1,5'), null);
+  const date = '2027-01-04';
+  const profile = { sex: 'h', birth_year: 1995, goal: 'atleta', equipment: 'gimnasio', screen: S.screenValue([], '0', date, true) };
+  const plan = S.testPlan({ profile, marks: planMarks(date), today: date, offset: 2, count: 4 });
+  const strength = plan.sessions.find((s) => s.items);
+  const quick = AD.shortVersion(strength, 20);
+  assert.ok(AD.minutesOf(quick) <= 21 && quick.items.length >= 2, `${AD.minutesOf(quick)} min`);
+  assert.equal(quick.items[0].exercise, strength.items.find((i) => MUSCLE_OF[i.exercise] !== 'salto').exercise, 'lo principal se queda');
+  assert.match(quick.title, /\(20 min\)$/);
+  const light = AD.lightVersion(strength);
+  assert.ok(light.items.every((i) => MUSCLE_OF[i.exercise] !== 'salto' && i.sets >= 2));
+  for (const s of plan.sessions.filter((x) => x.steps)) {
+    for (const minutes of [15, 30]) {
+      const short = AD.shortVersion(s, minutes);
+      assert.ok(short.steps.length && short.steps.reduce((a, x) => a + x.seconds, 0) <= Math.max(minutes * 60, 620), `${s.title} ${minutes}`);
+    }
+    const easy = AD.lightVersion(s);
+    assert.ok(easy.steps.reduce((a, x) => a + x.seconds, 0) < s.steps.reduce((a, x) => a + x.seconds, 0) || easy.steps.length === 1);
+  }
+  // Un cambio guardado vale también la semana siguiente; el de un día solo ese día.
+  const edit = { i: [['Flexiones', 5, 12, 60], ['Plancha', 3, 45, 60]] };
+  const always = { plan_edits: AD.writeEdit({}, AD.editKey(strength), edit, date) };
+  assert.deepEqual(AD.applyEdit(strength, AD.editFor(always, strength, date)).items.filter((i) => MUSCLE_OF[i.exercise] !== 'salto').map((i) => [i.exercise, i.sets, i.reps]), [['Flexiones', 5, 12], ['Plancha', 3, 45]]);
+  const one = { plan_edits: AD.writeEdit({}, `${date}|${AD.editKey(strength)}`, edit, date) };
+  assert.ok(AD.editFor(one, strength, date) && !AD.editFor(one, strength, '2027-01-11'));
+  assert.equal(AD.writeEdit(one, 'otra', null, '2027-01-05'), '{}', 'los días pasados se borran');
+  // El dolor manda sobre lo guardado a mano.
+  const knee = AD.applyEdit(strength, { i: [['Sentadilla', 3, 8, 90]] }, [{ area: 'rodilla_d', status: 'dolor' }], 'gimnasio');
+  assert.ok(!knee.items.some((i) => i.exercise === 'Sentadilla'));
+  const circuit = plan.sessions.find((s) => s.moves) ?? S.testPlan({ profile, marks: planMarks(date), today: date, count: 2 }).sessions.find((s) => s.moves);
+  const changed = AD.applyEdit(circuit, { c: [2, 30, 15, 'Flexiones', 'Burpees'] });
+  assert.equal(changed.steps.filter((x) => x.exercise).length, 4);
+});
+
+test('superman es de aguantar y los días de enfermo no se recuperan', () => {
+  assert.ok(TIMED.has('Superman'));
+  const days = ['2027-01-04', '2027-01-06', '2027-01-08'];
+  const week = (skip) => weekSchedule({ sessions: ['A', 'B', 'C'], days: [0, 2, 4], start: days[0], today: '2027-01-07', done: new Map([[days[0], []]]), since: days[0], skip });
+  assert.equal(week(new Set()).extra.length, 1);
+  assert.equal(week(new Set([days[1]])).extra.length, 0);
 });
