@@ -65,21 +65,21 @@ export function testsFor(limits) {
 // ---------- Referencias ----------
 // Flexiones (CSEP-PATH 2019, en mujeres con rodillas apoyadas): mínimos de [excelente, muy bien, bien, regular]
 // para 15-19, 20-29, 30-39, 40-49, 50-59 y 60-69 años.
-const PUSH = {
+export const PUSH = {
   h: [[39, 29, 23, 18], [36, 29, 22, 17], [30, 22, 17, 12], [25, 17, 13, 10], [21, 13, 10, 7], [18, 11, 8, 5]],
   m: [[33, 25, 18, 12], [30, 21, 15, 10], [27, 20, 13, 8], [24, 15, 11, 5], [21, 11, 7, 2], [17, 12, 5, 2]],
 };
 // Plancha, universitarios (Strand y col., 2014): segundos en los percentiles 10, 20, 30, 50 y 90.
-const PLANK = { h: [62, 79, 89, 110, 201], m: [35, 48, 58, 72, 142] };
+export const PLANK = { h: [62, 79, 89, 110, 201], m: [35, 48, 58, 72, 142] };
 const PLANK_PCT = [10, 20, 30, 50, 90];
 // VO2máx en cinta (FRIEND 2015): percentiles 25, 50, 75 y 90 para los 20, 30, 40, 50, 60 y 70 años.
-const VO2 = {
+export const VO2 = {
   h: [[40.1, 48, 55.2, 61.8], [35.9, 42.4, 49.2, 56.5], [31.9, 37.8, 45, 52.1], [27.1, 32.6, 39.7, 45.6], [23.7, 28.2, 34.5, 40.3], [20.4, 24.4, 30.4, 36.6]],
   m: [[30.5, 37.6, 44.7, 51.3], [25.3, 30.2, 36.1, 41.4], [22.1, 26.7, 32.4, 38.4], [19.9, 23.4, 27.6, 32], [17.2, 20, 23.8, 27], [15.6, 18.3, 20.8, 23.1]],
 };
 // Máximos de la prueba física de los marines de EE. UU. por tramos de edad (hasta 20, 21-25… 51 o más).
-const USMC = {
-  pull: { h: [20, 23, 23, 23, 21, 20, 19, 19], m: [7, 11, 12, 11, 10, 8, 6, 4] },
+export const USMC = {
+  pull: { h: [20, 23, 23, 23, 21, 20, 19, 18], m: [7, 11, 12, 11, 10, 8, 6, 4] },
   push: { h: [82, 87, 84, 80, 76, 72, 68, 64] },
   run: { h: [1080, 1080, 1080, 1080, 1080, 1110, 1140, 1170], m: [1260, 1260, 1260, 1260, 1260, 1290, 1320, 1350] }, // 3 millas, en segundos
 };

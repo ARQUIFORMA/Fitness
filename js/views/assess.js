@@ -40,6 +40,7 @@ function results(root, ctx, test, marks, checks) {
     !flagged && h('p', { id: 'jumps' }, jumps.level ? `Saltos (pliometría): sí, nivel ${jumps.level} de 3.` : `Saltos (pliometría): todavía no. ${jumps.why}`),
     why(['flexiones', 'plancha', 'vo2', 'cooper', 'marines', 'davies', 'simetria'], 'El nivel compara con gente de tu sexo y edad. La barra compara con las puntuaciones máximas de los marines de EE. UU., como referencia de élite.'),
     h('button', { class: 'primary', id: 'see-plan', onclick: () => ctx.go('home') }, 'Ver mi plan'),
+    h('button', { class: 'wide', id: 'see-meta', onclick: () => ctx.go('meta') }, 'Compararme con marines, SWAT y SEAL'),
     h('button', { class: 'wide', id: 'redo-test', onclick: () => ctx.go('assess', { start: true }) }, 'Repetir el test'));
 }
 

@@ -89,5 +89,6 @@ export function goalCard(ctx, plan, data) {
     other ? h('p', { class: 'muted small' }, `Ahora el plan sale de otro sitio: «${plan.label}». El objetivo manda cuando termine.`)
       : plan && name && h('p', { class: 'muted small' }, `Esta semana: ${weekSummary(plan.sessions)}.`),
     name && h('ul', { class: 'plan-list' }, progress(p.goal, data, p.unit || 'kg').map((x) => h('li', {}, x))),
+    h('button', { type: 'button', class: 'primary', id: 'open-meta', onclick: () => ctx.go('meta') }, 'Ver hasta dónde puedo llegar'),
     h('button', { type: 'button', class: 'wide', id: 'compare-goals', onclick: () => compare(ctx, data) }, 'Comparar y cambiar objetivo'))];
 }

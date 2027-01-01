@@ -18,6 +18,7 @@ import * as Y from '../js/plyo.js';
 import * as AD from '../js/adjust.js';
 import { parseBackup, restoreBackup, describe } from '../js/backup.js';
 import { warmupFor } from '../js/warmup.js';
+import { standing, current } from '../js/levels.js';
 import { readFileSync } from 'node:fs';
 import { stamp } from '../_tools/release.mjs';
 
@@ -740,4 +741,31 @@ test('calentamiento según lo que toca: carrera, caminata, bici, pesas y rodilla
   assert.ok(home.includes('Equilibrio a una pierna') && home.includes('Remo con banda suave'));
   assert.ok(!home.some((l) => /Jumping|Saltitos|^Skipping/.test(l)));
   assert.ok(warmupFor({ items: [] }, { short: true }).minutes < warmupFor({ items: [] }).minutes);
+});
+
+test('metas por niveles: dónde estás, mínimos, máximos y siguiente escalón', () => {
+  const day = '2026-12-30', mark = (exercise, metric, extra) => ({ exercise, metric, date: day, role: 'mark', ...extra });
+  const data = { marks: [mark('Flexiones', 'reps', { reps: 22 }), mark('Dominadas', 'reps', { reps: 3 }), mark('Plancha', 'hold', { seconds: 80 }),
+    mark('Correr 12 minutos', 'distance', { meters: 2000 }), { exercise: 'Flexiones', metric: 'reps', reps: 99, date: day, role: 'goal' }] };
+  const me = { sex: 'h', age: 27 };
+  const at = (tier, id) => standing(tier, me, data, '2027-01-02').items.find((i) => i.id === id);
+  // Marine 26-30: flexiones 39-84, dominadas 5-23, plancha 1:10-3:45, 3 millas 28:00-18:00.
+  assert.deepEqual([at('marine', 'push').entry, at('marine', 'push').top, at('marine', 'push').value, at('marine', 'push').state], [39, 84, 22, 'below']);
+  assert.deepEqual([at('marine', 'pull').entry, at('marine', 'pull').gap, at('marine', 'pull').next], [5, 2, 4]);
+  assert.equal(at('marine', 'plank').state, 'entry');
+  assert.deepEqual([at('marine', 'run').entry, at('marine', 'run').top], [1680, 1080]);
+  assert.ok(at('marine', 'run').value > 1680 && at('marine', 'run').value < 1900);
+  // Dominadas o flexiones cuentan como una sola prueba: 3 grupos en marine.
+  assert.equal(standing('marine', me, data, '2027-01-02').total, 3);
+  // Navy SEAL no depende de sexo ni edad; sin marcas de nado no se inventa nada.
+  const seal = standing('seal', {}, data, '2027-01-02');
+  assert.deepEqual([seal.items.find((i) => i.id === 'push').entry, seal.items.find((i) => i.id === 'swim').value, seal.met], [50, null, 0]);
+  assert.equal(standing('marine', {}, data).items.length, 0);
+  // SWAT 20-29: banca según el peso y salto en centímetros.
+  const strong = { marks: [mark('Press banca', 'weight', { weight_kg: 80, reps: 1 }), mark('Salto vertical', 'distance', { meters: 0.6 })], body: [{ date: day, weight_kg: 80 }] };
+  const swat = standing('swat', me, strong, '2027-01-02').items;
+  assert.deepEqual([swat.find((i) => i.id === 'bench').value, swat.find((i) => i.id === 'bench').state, swat.find((i) => i.id === 'jump').value, swat.find((i) => i.id === 'jump').state], [1, 'below', 60, 'top']);
+  // Lo reciente manda; si no hay nada en 4 meses, vale lo último.
+  assert.equal(current([{ date: '2026-01-01', value: 40 }, { date: '2026-12-01', value: 30 }], false, '2027-01-02').value, 30);
+  assert.equal(current([{ date: '2025-01-01', value: 40 }], false, '2027-01-02').value, 40);
 });

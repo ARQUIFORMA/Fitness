@@ -225,7 +225,7 @@ export function closeSheet() {
 }
 
 /** Gráfica de líneas por fecha. series: [{points:[{date, value}], cls, dots}] */
-export function lineChart(series, label) {
+export function lineChart(series, label, fmt = (v) => num(v, 1)) {
   const all = series.flatMap((s) => s.points);
   const values = all.map((p) => p.value), dates = all.map((p) => p.date).sort();
   const lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo) * 0.1 || 1;
@@ -234,7 +234,7 @@ export function lineChart(series, label) {
   const y = (v) => 10 + ((hi + pad - v) / (hi - lo + 2 * pad)) * 140;
   const text = (tx, ty, value, anchor = 'start') => svg('text', { x: tx, y: ty, 'text-anchor': anchor }, value);
   return h('div', { class: 'chart' }, svg('svg', { viewBox: '0 0 340 176', role: 'img', 'aria-label': label },
-    text(0, y(hi) + 4, num(hi, 1)), hi !== lo && text(0, y(lo) + 4, num(lo, 1)),
+    text(0, y(hi) + 4, fmt(hi)), hi !== lo && text(0, y(lo) + 4, fmt(lo)),
     text(38, 172, shortDate(dates[0])), text(332, 172, shortDate(dates.at(-1)), 'end'),
     series.map((s) => [
       s.dots && s.points.map((p) => svg('circle', { cx: x(p), cy: y(p.value), r: 3 })),

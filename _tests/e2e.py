@@ -230,7 +230,7 @@ try:
         page.click("#sheet [aria-label=Cerrar]")
         synced(page)
         assert sorted(r.get("status") for r in rows("Strength_Sets")) == ["done"] * 4 + ["skipped"] * 2, rows("Strength_Sets")
-        assert any(r.get("rpe") == 7 and r.get("notes") == "Rodilla cargada" for r in rows("Sessions")), rows("Sessions")
+        row_when(page, "Sessions", lambda r: r.get("rpe") == 7 and r.get("notes") == "Rodilla cargada")
         step("repetir rutina: lo anterior, récord, y lo no hecho queda apuntado con su motivo")
 
         nav(page, "progress")
@@ -1107,6 +1107,37 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         expect(ana.locator("section[data-exercise='Curl del abuelo']")).to_have_count(1)
         shot(ana, "54-calentamiento-entreno")
         step("al añadir se marcan varios ejercicios a la vez y se crean los que faltan")
+
+        nav(ana, "home"); ana.click("#open-meta")
+        expect(ana.locator("#title")).to_have_text("Tu meta")
+        # Marine depende del sexo y la edad: si faltan, se piden en vez de inventarlos.
+        expect(ana.locator("#main")).to_contain_text("hacen falta tu sexo")
+        ana.click("text=Completar mi perfil")
+        ana.select_option("#sex", "m"); ana.fill("#born", "1996"); ana.click("#save-profile")
+        expect(ana.locator("#toast")).to_contain_text("Perfil guardado")
+        nav(ana, "home"); ana.click("#open-meta")
+        expect(ana.locator("#meta-hero .radar polygon.you")).to_have_count(1)
+        ana.click(".segmented [data-tab=marine]")
+        expect(ana.locator("[data-test=plank]")).to_contain_text("3:45")
+        shot(ana, "55-meta-marine", full=True)
+        ana.click(".segmented [data-tab=seal]")
+        expect(ana.locator("[data-test=swim]")).to_contain_text("Sin marca")
+        ana.locator("[data-test=sit2] button").click()
+        expect(ana.locator("#mark-exercise")).to_have_value("Abdominales en 2 minutos")
+        ana.fill("#mark-reps", "30"); ana.click("#save-mark")
+        expect(ana.locator("[data-test=sit2]")).to_contain_text("Te faltan 20")
+        expect(ana.locator("#title")).to_have_text("Tu meta")  # al guardar se sigue en la meta
+        synced(ana)
+        row_when(ana, "Marks", lambda r: r.get("exercise") == "Abdominales en 2 minutos" and r.get("reps") == 30)
+        ana.click(".segmented [data-tab=swat]")
+        ana.locator("[data-test=jump] button").click()
+        ana.fill("#jump-cm", "45"); ana.click("#save-jump")
+        expect(ana.locator("[data-test=jump]")).to_contain_text("45 cm")
+        shot(ana, "56-meta-swat", full=True)
+        ana.click(".segmented [data-tab=forma]")
+        expect(ana.locator("#meta-hero")).to_contain_text("Excelente")
+        shot(ana, "57-meta-forma", full=True)
+        step("tu meta: marine, SWAT, SEAL y en forma con tus marcas, lo que falta y apuntar desde ahí")
         assert not ana.errors, ana.errors
 
         for p in (page, other):

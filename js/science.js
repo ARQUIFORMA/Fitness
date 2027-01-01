@@ -36,7 +36,8 @@ export const SOURCES = {
   davies: ['Davies, Riemann y Manske, Int J Sports Phys Ther, 2015', `${PMC}PMC4637913/`, 'Antes de saltar: sin dolor ni hinchazón, buen equilibrio y una base de fuerza. Al empezar, de 80 a 100 apoyos por sesión, y 48–72 h entre sesiones intensas.'],
   simetria: ['Grindem y col., Br J Sports Med, 2016', `${PMC}PMC4912389`, 'Tras operarse del cruzado, volver con la pierna operada por encima del 90 % de la sana se asoció a muchas menos lesiones nuevas.'],
   dolor: ['Silbernagel y col., J Athl Train, 2020', `${PMC}PMC7249277`, 'Estudiado en tendón de Aquiles: un dolor leve al entrenar es asumible si al día siguiente ha vuelto a lo normal.'],
-  marines: ['Baremos de la prueba física de los marines de EE. UU.', 'https://365.military.com/military-fitness/marine-corps-fitness-requirements/usmc-pft-charts', 'Puntuaciones máximas por edad y sexo en dominadas, flexiones y 3 millas corriendo.'],
+  marines: ['Marine Corps Order 6100.13A (tablas reproducidas por MilitaryPTCalc)', 'https://militaryptcalc.com/usmc/pft-standards/',
+    'Mínimos y máximos por edad y sexo en dominadas, flexiones en 2 minutos, plancha y 3 millas.'],
   flexiones: ['CSEP-PATH, protocolo de flexiones (ficha de ACE)', 'https://www.acefitness.org/images/webcontent/assets/certification/ace-answers/forms/pt/36_Push-up_Assessment_Protocol.pdf', 'Categorías por edad y sexo según las flexiones seguidas.'],
   plancha: ['Strand y col., 2014', `${PMC}PMC4096102`, 'Tiempos de plancha de universitarios, ordenados por percentiles.'],
   vo2: ['Kaminsky y col., registro FRIEND, 2015', `${PMC}PMC4919021`, 'Valores de referencia de VO2máx en cinta por edad y sexo.'],
@@ -46,6 +47,12 @@ export const SOURCES = {
   estirar: ['Behm y col., Appl Physiol Nutr Metab, 2016', `${PM}26642915/`, 'Estirar quieto 60 segundos o más por músculo resta algo de rendimiento justo después; estirar en movimiento ayuda un poco.'],
   torso: ['McCrary y col., Br J Sports Med, 2015', `${PM}25694615/`, 'Para brazos y tronco, calentar en movimiento y con bastante carga mejora fuerza y potencia.'],
   once: ['Thorborg y col., Br J Sports Med, 2017', `${PM}28087568/`, 'En futbolistas, calentar con fuerza, equilibrio y saltos (programa FIFA 11+) redujo las lesiones en torno a un 39 %.'],
+  swat: ['Policía estatal de Georgia, prueba física SWAT', 'https://dps.georgia.gov/document/publication/2503-2-swat-physical-fitness-assessment-exhibit-revision-april-21-2015pdf/download',
+    'Cinco pruebas (2,4 km, flexiones, abdominales en 1 minuto, press banca según tu peso y salto vertical), de 15 a 25 puntos cada una: hacen falta 100 de 125.'],
+  seal: ['Marina de EE. UU., MILPERSMAN 1220-410', 'https://www.mynavyhr.navy.mil/Portals/55/Reference/MILPERSMAN/1000/1200Classification/1220-410.pdf',
+    'Prueba de acceso a los SEAL. Mínimos: nadar 457 m en 12:30, 50 flexiones y 50 abdominales en 2 minutos, 10 dominadas y 2,4 km en 10:30.'],
+  sealCompetitivo: ['Military.com, prueba de los Navy SEAL', 'https://www.military.com/military-fitness/navy-special-operations/navy-seal-fitness-test',
+    'Llama competitivo a nadar en 8:00, hacer de 80 a 100 flexiones y abdominales, de 15 a 20 dominadas y correr en 9 a 10 minutos.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 

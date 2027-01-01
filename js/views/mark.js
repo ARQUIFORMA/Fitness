@@ -97,7 +97,8 @@ export async function markForm(ctx, preset = {}, asGoal = false) {
     await ctx.save('marks', data);
     closeSheet();
     toast(asGoal ? 'Objetivo guardado' : 'Marca guardada');
-    ctx.go('mark', { key: keyOf(data) });
+    if (preset.then) preset.then();
+    else ctx.go('mark', { key: keyOf(data) });
   }
 
   sheet(asGoal ? 'Mi objetivo' : 'Apuntar marca',
