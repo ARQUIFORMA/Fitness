@@ -187,6 +187,24 @@ export function lineChart(series, label) {
     ])));
 }
 
+const compact = (v) => (v >= 1000 ? `${num(v / 1000, v >= 10000 ? 0 : 1)}k` : num(v, v < 10 ? 1 : 0));
+
+/** Barras por periodo {label, value}; la última es la actual. */
+export function barChart(items, label) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  const w = 340 / items.length;
+  return h('div', { class: 'chart bars' }, svg('svg', { viewBox: '0 0 340 150', role: 'img', 'aria-label': `${label}: ${items.map((i) => `${i.label}, ${num(i.value, 1)}`).join('; ')}` },
+    items.map((item, n) => {
+      const height = Math.max(2, (item.value / max) * 108);
+      const text = (y, value) => svg('text', { x: n * w + w / 2, y, 'text-anchor': 'middle' }, value);
+      return [
+        svg('rect', { x: n * w + w * 0.14, y: 130 - height, width: w * 0.72, height, rx: 3, class: n === items.length - 1 ? 'now' : '' }),
+        item.value > 0 && text(124 - height, compact(item.value)),
+        text(146, item.label),
+      ];
+    })));
+}
+
 export function speak(text) {
   if (!('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);

@@ -130,6 +130,10 @@ th { color: var(--muted); font-size: 13px; }
 .chart svg { display: block; width: 100%; height: auto; }
 .chart text { fill: var(--muted); font-size: 10px; }
 .chart circle { fill: var(--k, var(--muted)); }
+.chart rect { fill: var(--muted); opacity: .4; }
+.chart rect.now { fill: var(--k, var(--ink)); opacity: 1; }
+.streak strong { color: var(--ink); }
+.cal-lost { color: var(--bad); font-weight: 600; }
 .chart polyline { fill: none; stroke: var(--k, var(--ink)); stroke-width: 2.5; stroke-linejoin: round; }
 .chart .ma14 { stroke-width: 1.5; stroke-dasharray: 5 3; }
 .route { display: block; width: 100%; height: 220px; }

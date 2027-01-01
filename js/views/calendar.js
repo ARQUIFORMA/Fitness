@@ -1,7 +1,10 @@
 // Calendario: semana o mes, con lo hecho y lo previsto.
-import { add, h, iconButton, segmented, row, sheet, closeSheet, toast, empty, num } from '../ui.js';
+import { add, h, iconButton, segmented, row, sheet, closeSheet, toast, empty, field, download, num } from '../ui.js';
 import { localDate, weekDays, fmtTime } from '../logic.js';
-import { activePlan, weekSchedule, activityByDay, sessionKind, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
+import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
+import { reminderIcs } from '../stats.js';
+import { currentLimits } from '../adapt.js';
+import { parseScreen } from '../assess.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
 
@@ -24,6 +27,8 @@ export async function render(root, ctx) {
   const profile = ctx.user.profile ?? {};
   const [sessions, runs, sets, marks, foods, body, checks] = await Promise.all(['sessions', 'runs', 'sets', 'marks', 'foods', 'body', 'checks'].map((t) => ctx.list(t)));
   const done = activityByDay(sessions, runs, sets);
+  const rest = currentLimits(profile, checks).some((l) => l.status === 'dolor') || parseScreen(profile.screen).flagged;
+  const since = rest ? null : planStart(done, marks);
 
   // Lo previsto de cada semana se calcula una sola vez.
   const weeks = new Map();
@@ -32,13 +37,20 @@ export async function render(root, ctx) {
     if (!weeks.has(start)) {
       const offset = Math.round((date(start).getTime() - date(weekDays(today)[0]).getTime()) / (7 * 864e5));
       const plan = offset >= 0 && offset < 30 ? activePlan({ profile, marks, sets, checks, today, offset }) : null;
-      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done }) });
+      weeks.set(start, plan && { plan, ...weekSchedule({ sessions: plan.sessions, days: plan.days, start, today, done, since }) });
     }
     const week = weeks.get(start);
     const s = week?.map.get(iso);
-    return s ? { session: s, kind: sessionKind(week.plan.source, s), label: week.plan.label } : null;
+    const extra = week?.extra.includes(iso);
+    return s ? { session: s, kind: sessionKind(week.plan.source, s), label: extra ? 'Recuperación de un día saltado' : week.plan.label, tag: extra ? 'Recuperación' : 'Previsto' } : null;
   };
   const training = (iso) => trainingDays(profile).includes((date(iso).getDay() + 6) % 7);
+  /** Día previsto que ya pasó sin entrenar y no se ha compensado en otro de esa semana. */
+  const lost = (iso) => {
+    if (!since || iso >= today || iso < since || !training(iso) || done.has(iso)) return false;
+    const days = weekDays(iso);
+    return days.filter((d) => done.has(d)).length < days.filter((d) => d >= since && d <= iso && training(d)).length;
+  };
 
   const go = (next) => { anchor = next; ctx.render(); };
   const open = (iso) => {
@@ -69,8 +81,8 @@ export async function render(root, ctx) {
           h('span', { class: 'cal-day' }, h('strong', {}, String(date(iso).getDate())), h('small', {}, capital(DAY_NAMES[i].slice(0, 3)))),
           h('span', { class: 'cal-acts' },
             acts.map((a) => h('span', { class: `cal-act k-${a.kind}` }, h('strong', {}, name(a)), info(a) && h('small', {}, info(a)))),
-            plan && h('span', { class: `cal-act planned k-${plan.kind}` }, h('strong', {}, plan.session.title), h('small', {}, 'Previsto')),
-            !acts.length && !plan && h('span', { class: 'muted' }, iso < today ? 'Sin actividad' : training(iso) ? 'Entreno' : 'Descanso'))));
+            plan && h('span', { class: `cal-act planned k-${plan.kind}` }, h('strong', {}, plan.session.title), h('small', {}, plan.tag)),
+            !acts.length && !plan && h('span', { class: lost(iso) ? 'cal-lost' : 'muted' }, lost(iso) ? 'Saltado' : iso < today ? 'Sin actividad' : training(iso) ? 'Entreno' : 'Descanso'))));
     }));
   }
 
@@ -127,5 +139,15 @@ export async function render(root, ctx) {
       .map(([cls, label]) => h('span', {}, h('i', { class: cls }), label))),
     h('p', { class: 'muted', id: 'cal-summary' }, `${acts.length} ${acts.length === 1 ? 'entreno' : 'entrenos'}${km ? `, ${num(km, 1)} km` : ''} ${mode === 'week' ? 'esta semana' : 'este mes'}.`),
     h('section', { class: 'block' }, h('h3', {}, 'Tus días de entreno'), toggles,
-      h('p', { class: 'muted small' }, 'Con un plan activo (objetivo, carrera o HYROX), sus sesiones se reparten en estos días.')));
+      h('p', { class: 'muted small' }, 'Con un plan activo (objetivo, carrera o HYROX), sus sesiones se reparten en estos días.'),
+      h('button', { class: 'wide', id: 'reminders', onclick: () => reminders(shown) }, 'Ponerme avisos')));
+}
+
+function reminders(days) {
+  const time = h('input', { type: 'time', id: 'reminder-time', value: '19:00' });
+  sheet('Avisos para entrenar',
+    h('p', {}, `Un aviso cada ${days.map((i) => DAY_NAMES[i]).join(', ')} en el calendario de tu móvil.`),
+    field('Hora', time),
+    h('button', { class: 'primary', id: 'reminder-file', onclick: () => download('entreno.ics', reminderIcs(days, time.value || '19:00'), 'text/calendar') }, 'Descargar avisos'),
+    h('p', { class: 'muted small' }, 'Abre el archivo descargado y pulsa «Añadir todo». Si cambias los días, borra el evento antiguo y descárgalo otra vez.'));
 }

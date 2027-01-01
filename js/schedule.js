@@ -3,7 +3,8 @@ import { localDate, weekDays, working } from './logic.js';
 import { hyroxTraining, runPlan } from './plans.js';
 import { goalPlan } from './goals.js';
 import { allEntries } from './marks.js';
-import { testPlan } from './assess.js';
+import { testPlan, TEST_NOTE } from './assess.js';
+import { addDays } from './stats.js';
 
 export const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DEFAULT_DAYS = [[], [2], [1, 4], [0, 2, 4], [0, 1, 3, 5], [0, 1, 2, 4, 5], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]];
@@ -61,13 +62,26 @@ export function sessionKind(source, s) {
 /**
  * Fechas de la semana que empieza en `start` → sesión prevista. En la semana actual
  * solo se reparte lo que queda, desde hoy, saltando los días en que ya se ha entrenado.
+ * Con `since`, lo previsto que se ha saltado desde entonces se recupera en días libres (`extra`).
  */
-export function weekSchedule({ sessions, days, start, today, done }) {
+export function weekSchedule({ sessions, days, start, today, done, since = null }) {
   const dates = weekDays(start);
-  if (dates[6] < today) return { map: new Map(), queue: [] };
-  const queue = sessions.slice(dates.includes(today) ? dates.filter((d) => done.has(d)).length : 0);
-  const slots = days.map((i) => dates[i]).filter((d) => d >= today && !done.has(d));
-  return { map: new Map(slots.slice(0, queue.length).map((d, i) => [d, queue[i]])), queue };
+  if (dates[6] < today) return { map: new Map(), queue: [], missed: [], extra: [] };
+  const current = dates.includes(today);
+  const queue = sessions.slice(current ? dates.filter((d) => done.has(d)).length : 0);
+  const planned = days.map((i) => dates[i]);
+  const slots = planned.filter((d) => d >= today && !done.has(d));
+  const missed = current && since ? planned.filter((d) => d < today && d >= since && !done.has(d)) : [];
+  const spare = dates.filter((d) => d >= today && !done.has(d) && !slots.includes(d));
+  const extra = spare.slice(0, Math.max(0, Math.min(missed.length, queue.length - slots.length)));
+  const all = [...slots, ...extra].sort();
+  return { map: new Map(all.slice(0, queue.length).map((d, i) => [d, queue[i]])), queue, missed, extra };
+}
+
+/** Desde cuándo cuentan los días saltados: la primera actividad o el día siguiente al primer test. */
+export function planStart(done, marks) {
+  const test = marks.filter((m) => m.note === TEST_NOTE).map((m) => m.date).sort()[0];
+  return [[...done.keys()].sort()[0], test && addDays(test, 1)].filter(Boolean).sort()[0] ?? null;
 }
 
 /** Lo hecho cada día: entrenos y actividades. */

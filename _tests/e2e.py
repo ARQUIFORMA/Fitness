@@ -231,6 +231,17 @@ try:
         tab(page, "muscles")
         expect(page.locator("#muscles")).to_contain_text("Cuádriceps 4")
         tab(page, "history")
+        expect(page.locator("#totals .chart svg")).to_be_visible()
+        expect(page.locator("#analysis")).to_contain_text("Media:")
+        page.locator("#totals").get_by_role("button", name="Año").click()
+        expect(page.locator("#totals")).to_contain_text("Este año")
+        page.locator("#by-exercise .row-hit", has_text="Sentadilla").click()
+        expect(page.locator("#sheet")).to_contain_text("Siguiente hito")
+        expect(page.locator("#sheet")).to_contain_text("Para batirlo")
+        clean(page)
+        page.click("#sheet [aria-label=Cerrar]")
+        page.locator("#totals").get_by_role("button", name="Semana").click()
+        shot(page, "17-totales", full=True)
         step("historial, récords y series por músculo")
 
         nav(page, "train")
@@ -486,6 +497,13 @@ try:
         expect(page.locator("#cal-today")).to_be_visible()
         page.click("#cal-today")
         expect(page.locator("#cal-today")).to_have_count(0)
+        page.click("#reminders")
+        with page.expect_download() as d:
+            page.click("#reminder-file")
+        assert "RRULE:FREQ=WEEKLY;BYDAY=" in pathlib.Path(d.value.path()).read_text()
+        page.click("#sheet [aria-label=Cerrar]")
+        nav(page, "home")
+        expect(page.locator("#streak")).to_contain_text("Racha:")
         step("calendario: semana, mes, detalle del día y días de entreno")
 
         nav(page, "home")
@@ -700,6 +718,16 @@ try:
         expect(other.locator("#plyo-why")).to_contain_text("con dolor o hinchazón no se salta")
         other.click("#sheet [aria-label=Cerrar]")
         step("test inicial: se retoma, puntúa, adapta el plan, saltos con base, dolor apuntado y saltos bloqueados")
+
+        nav(other, "home"); other.click("#free")
+        add_exercise(other, "Press banca")
+        mark_set(other, "Press banca", "40", "8")
+        nav(other, "home"); other.click("#free")  # empezar otro sin terminar: lo apuntado se queda
+        expect(other.locator("section.ex")).to_have_count(0)
+        other.click("text=Descartar")
+        synced(other)
+        assert any(r.get("exercise") == "Press banca" for r in rows("Strength_Sets")), rows("Strength_Sets")
+        step("empezar otro entreno no borra las series apuntadas")
 
         for p in (page, other):
             assert not p.errors, p.errors

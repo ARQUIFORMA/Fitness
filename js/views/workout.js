@@ -5,6 +5,7 @@ import { EXERCISES, MUSCLES, TIMED } from '../data.js';
 import { adaptItems, currentLimits } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
+import { doneList, weekChallenge, amount } from '../stats.js';
 import { warmupSets } from '../marks.js';
 import { guideFor } from '../guides.js';
 
@@ -58,11 +59,30 @@ async function discard(ctx, state) {
   stopRest();
 }
 
+/** Segundos del entreno. Si se dejó abierto, cuenta hasta la última serie apuntada. */
+function seconds(start, sets) {
+  const last = Math.max(0, ...sets.map((s) => Date.parse(s.done_at_utc)));
+  const end = last && Date.now() - last > 3 * 36e5 ? last : Date.now();
+  return Math.min(86400, Math.max(0, Math.round((end - start) / 1000)));
+}
+
+/** Cierra un entreno dejado a medias sin borrar lo apuntado. */
+async function shelve(ctx, state) {
+  const session = (await ctx.list('sessions')).find((s) => s.id === state.session);
+  const sets = (await ctx.list('sets')).filter((s) => s.session_id === state.session);
+  if (session) await ctx.save('sessions', { ...session, duration_s: seconds(state.start, sets) });
+  ctx.keep('workout', null);
+  stopRest();
+}
+
 export async function startWorkout(ctx, title, plan = [], basis) {
   const running = ctx.load('workout');
   if (running) {
-    if (running.items.length && !confirm('Ya tienes un entreno a medias. ¿Descartarlo y empezar otro?')) return ctx.go('workout');
-    await discard(ctx, running);
+    // Nada apuntado se borra al empezar otro: borrar es solo con «Descartar».
+    const logged = running.items.some((i) => i.sets.some((s) => s.id));
+    const ask = logged ? 'Tienes un entreno a medias. Lo apuntado queda guardado. ¿Empezar el nuevo?' : 'Tienes un entreno a medias. ¿Descartarlo y empezar otro?';
+    if (running.items.length && !confirm(ask)) return ctx.go('workout');
+    if (logged) await shelve(ctx, running); else await discard(ctx, running);
   }
   const history = (await ctx.list('sets')).sort(byTime);
   // Todo plan pasa por las lesiones del perfil y el dolor apuntado estos días.
@@ -381,9 +401,10 @@ export async function render(root, ctx) {
       }).catch((e) => toast(e.message));
       return writes;
     };
-    const duration = Math.min(86400, Math.round((Date.now() - state.start) / 1000));
+    const duration = seconds(state.start, mine);
     await saveSession({ duration_s: duration });
     const prs = newRecords(mine, sets.filter((s) => s.session_id !== id));
+    const beaten = weekChallenge(doneList(sets, []), localDate(), 99).filter((c) => c.now > c.last && mine.some((s) => s.exercise === c.name));
     const items = state.items.map((i) => {
       const own = i.sets.filter((s) => !s.warmup);
       return [i.exercise, own.length, Math.round(parseNum(own[0]?.plan?.reps || own[0]?.reps) || 10)];
@@ -400,6 +421,7 @@ export async function render(root, ctx) {
       skipped.length > 0 && h('p', { class: 'muted', id: 'skipped' }, `Sin hacer: ${reasons.join(', ')}.`),
       prs.length > 0 && h('h3', {}, `${prs.length} ${prs.length === 1 ? 'récord nuevo' : 'récords nuevos'}`),
       prs.length > 0 && h('ul', { class: 'list' }, prs.map((p) => row({ kind: 'k-hyrox', title: p.exercise, detail: `${what[p.kind]}: ${p.kind === 'reps' ? p.value : `${fromKg(p.value, unit)} ${unit}`}` }))),
+      beaten.length > 0 && h('p', { id: 'beaten' }, `Ya has superado la semana pasada en ${beaten.map((c) => `${c.name} (${amount(c.now, c.unit)}, antes ${amount(c.last, c.unit)})`).join(', ')}.`),
       h('p', {}, '¿Cómo de duro ha sido? 1 es muy suave y 10 el máximo.'),
       chips(Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), null, (rpe) => saveSession({ rpe }), 'Esfuerzo de la sesión'),
       painAsk(ctx, '¿Dolor', () => ctx.render()), // la portada de debajo ya se adapta

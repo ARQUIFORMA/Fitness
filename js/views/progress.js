@@ -6,6 +6,7 @@ import { allEntries, groups, value } from '../marks.js';
 import { why, allSources } from '../science.js';
 import { markForm, goalRow, format, title } from './mark.js';
 import { startWorkout } from './workout.js';
+import { totals } from './totals.js';
 import { detail as runDetail } from './run.js';
 
 let tab = 'history';
@@ -14,7 +15,7 @@ const byTime = (a, b) => a.done_at_utc.localeCompare(b.done_at_utc);
 
 async function history(root, ctx) {
   const unit = ctx.user.profile?.unit || 'kg';
-  const [sessions, runs, sets, splits] = await Promise.all(['sessions', 'runs', 'sets', 'splits'].map((t) => ctx.list(t)));
+  const [sessions, runs, sets, splits, marks] = await Promise.all(['sessions', 'runs', 'sets', 'splits', 'marks'].map((t) => ctx.list(t)));
 
   function open(session) {
     const own = sets.filter((s) => s.session_id === session.id).sort(byTime);
@@ -48,7 +49,8 @@ async function history(root, ctx) {
     }),
     ...runs.map((r) => ({ at: r.started_at_utc, node: row({ kind: 'k-run', title: `${num(r.distance_m / 1000, 2)} km`, detail: `${shortDate(r.started_at_utc)}, ${fmtTime(r.duration_s * 1000)}`, onclick: () => runDetail(ctx, r), attrs: { 'data-id': r.id, 'data-status': r._status } }) })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  add(root, items.length ? h('ul', { class: 'list', id: 'history' }, items.slice(0, 80).map((i) => i.node)) : empty('Aquí verás cada entreno que guardes.'));
+  add(root, totals(ctx, { sets, runs, sessions, marks }),
+    items.length ? [heading('Entrenos'), h('ul', { class: 'list', id: 'history' }, items.slice(0, 80).map((i) => i.node))] : empty('Aquí verás cada entreno que guardes, cuánto haces cada semana y tus récords por batir.'));
 }
 
 async function marks(root, ctx) {

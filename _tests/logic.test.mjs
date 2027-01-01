@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import * as P from '../js/plans.js';
+import * as K from '../js/stats.js';
+import { weekSchedule, planStart } from '../js/schedule.js';
 import * as M from '../js/marks.js';
 import * as G from '../js/goals.js';
 import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
@@ -493,4 +495,59 @@ test('test inicial: niveles, plan con saltos y cuestionario de salud', () => {
   const ill = S.testPlan({ profile: { ...profile, screen: S.screenValue(['corazon'], '0', date) }, marks: [], today: date, count: 3 });
   assert.ok(ill.sessions.every((s) => s.title === 'Caminata suave'));
   assert.equal(sch.activePlan({ profile, marks, today: date }).source, 'test');
+});
+
+const set = (exercise, done_at_utc, reps, weight_kg = 0, more = {}) => ({ exercise, done_at_utc, reps, weight_kg, ...more });
+
+test('totales por semana, mes y año; racha, retos e hitos', () => {
+  const today = '2027-01-06'; // miércoles
+  const sets = [
+    set('Flexiones', '2026-12-29T10:00:00', 50), set('Flexiones', '2026-12-30T10:00:00', 46),
+    set('Flexiones', '2027-01-04T10:00:00', 40), set('Flexiones', '2027-01-05T10:00:00', 30, 0, { warmup: 1 }),
+    set('Sentadilla', '2027-01-04T10:00:00', 5, 100), set('Sentadilla', '2026-12-01T10:00:00', 5, 90),
+    set('Plancha', '2027-01-04T10:00:00', 75),
+  ];
+  const done = K.doneList(sets, [{ type: 'run', distance_m: 5200, started_at_utc: '2027-01-05T10:00:00' }]);
+  const week = K.byExercise(done, 'week', today);
+  const pushups = week.find((r) => r.name === 'Flexiones');
+  assert.deepEqual(pushups.values.slice(-2), [96, 40]);
+  assert.equal(week.find((r) => r.name === 'Correr').values.at(-1), 5.2);
+  assert.equal(week.find((r) => r.name === 'Sentadilla').kg.at(-1), 500);
+  assert.equal(K.byExercise(done, 'year', today).find((r) => r.name === 'Flexiones').values.at(-1), 40);
+  assert.equal(K.byExercise(done, 'month', today).find((r) => r.name === 'Flexiones').values.at(-2), 96);
+  assert.deepEqual(K.weekChallenge(done, today).map((r) => [r.name, r.now, r.last]), [['Flexiones', 40, 96]]);
+  assert.equal(K.amount(75, 's'), '1:15');
+  assert.equal(K.nextMilestone(136, 'reps'), 250);
+
+  const days = new Set(['2026-12-21', '2026-12-23', '2026-12-29', '2026-12-30', '2027-01-04']);
+  assert.deepEqual(K.weekStreak(days, 2, today), { weeks: 2, done: 1, target: 2, frozen: false });
+  assert.equal(K.weekStreak(new Set([...days, '2027-01-05']), 2, today).weeks, 3);
+  assert.equal(K.weekStreak(new Set(['2026-12-21', '2026-12-23']), 2, today).weeks, 0);
+  assert.equal(K.weekStreak(new Set(['2026-12-21', '2026-12-23']), 2, today, new Set(['2026-12-28'])).weeks, 1);
+
+  const a = K.analysis({ sets, runs: [], days, today });
+  assert.deepEqual(a.zones.map((z) => z.sets), [3, 0, 1, 1]); // el calentamiento no cuenta
+  assert.deepEqual(a.lift, { exercise: 'Sentadilla', from: 105, to: 116.7 });
+  assert.equal(K.analysis({ sets: [set('Sentadilla', '2027-01-04T10:00:00', 5, 100)], runs: [], days, today }).lift, null); // sin nada anterior no hay subida
+});
+
+test('lo saltado se recupera en un día libre de la misma semana', () => {
+  const sessions = ['A', 'B', 'C'];
+  const base = { sessions, days: [0, 2, 4], start: '2027-01-04', since: '2026-12-20' };
+  const tuesday = weekSchedule({ ...base, today: '2027-01-05', done: new Map() });
+  assert.deepEqual(tuesday.missed, ['2027-01-04']);
+  assert.deepEqual(tuesday.extra, ['2027-01-05']);
+  assert.deepEqual([...tuesday.map], [['2027-01-05', 'A'], ['2027-01-06', 'B'], ['2027-01-08', 'C']]);
+  const recovered = weekSchedule({ ...base, today: '2027-01-06', done: new Map([['2027-01-05', []]]) });
+  assert.deepEqual([recovered.extra, [...recovered.map.values()]], [[], ['B', 'C']]);
+  assert.deepEqual(weekSchedule({ ...base, today: '2027-01-05', done: new Map(), since: null }).extra, []);
+  assert.deepEqual(weekSchedule({ ...base, today: '2027-01-05', done: new Map(), since: '2027-01-05' }).extra, []);
+  assert.deepEqual(weekSchedule({ ...base, start: '2027-01-11', today: '2027-01-05', done: new Map() }).extra, []);
+  assert.equal(planStart(new Map([['2027-01-07', []]]), [{ note: 'Test inicial', date: '2027-01-04' }]), '2027-01-05');
+  assert.equal(planStart(new Map(), []), null);
+
+  const ics = K.reminderIcs([0, 2], '19:30', '2027-01-05');
+  assert.match(ics, /DTSTART:20270106T193000\r\n/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\n/);
+  assert.match(ics, /BEGIN:VALARM/);
 });
