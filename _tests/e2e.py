@@ -437,13 +437,30 @@ try:
         shot(page, "12-comida")
         step("comida: lista, a mano, código de barras, recientes, borrar y objetivos")
 
+        page.click("#add-extra")
+        page.locator("#sheet .row-hit", has_text="Bombón").click()
+        page.click("#more")
+        expect(page.locator("#units-total")).to_contain_text("130 kcal")
+        page.click("#add-units")
+        page.click("#add-extra")
+        page.locator("#sheet .row-hit", has_text="Magnesio").click()
+        page.fill("#dose", "300"); page.click("#add-units")
+        expect(page.locator("main")).to_contain_text("Magnesio × 1 (300 mg)")
+        page.click("#add-extra")
+        shot(page, "12b-extras")
+        page.keyboard.press("Escape")
+        synced(page)
+        extras = [r for r in rows("Nutrition_Logs") if r["meal"] == "extra"]
+        assert sorted(r["name"] for r in extras) == ["Bombón × 2", "Magnesio × 1 (300 mg)"], extras
+        step("extras: bombones por unidades y suplemento anotado sin calorías")
+
         nav(page, "home")
         shot(page, "13-hoy", full=True)
         page.click("#me")
         with page.expect_download() as d:
             page.click("#export-json")
         export = json.loads(pathlib.Path(d.value.path()).read_text())
-        assert len(export["sets"]) == 6 and len(export["runs"]) == 5 and len(export["foods"]) == 3 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
+        assert len(export["sets"]) == 6 and len(export["runs"]) == 5 and len(export["foods"]) == 5 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
         step("perfil guardado y exportación JSON completa")
 
         nav(page, "home")

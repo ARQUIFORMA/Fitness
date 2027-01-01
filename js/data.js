@@ -78,3 +78,15 @@ export const FOODS = [
   ['Tomate', 18, 0.9, 3.9, 0.2], ['Verdura (media)', 30, 2, 5, 0.3], ['Aceite de oliva', 884, 0, 0, 100], ['Almendras', 579, 21, 22, 50],
   ['Crema de cacahuete', 588, 25, 20, 50], ['Chocolate negro 85 %', 590, 10, 25, 46], ['Bebida isotónica', 24, 0, 6, 0], ['Cerveza', 43, 0.5, 3.6, 0],
 ];
+
+// Picoteo y suplementos por unidad: [nombre, unidad, gramos por unidad, y por 100 g: kcal, proteína, hidratos, grasa].
+// Cifras aproximadas: para un producto concreto manda su etiqueta.
+export const EXTRAS = [
+  ['Chocolatina', 'barrita', 45, 500, 6, 58, 27], ['Bombón', 'bombón', 12, 540, 6, 55, 33], ['Chocolate negro', 'onza', 10, 590, 10, 25, 46],
+  ['Galleta', 'galleta', 8, 470, 6, 68, 19], ['Bollería', 'pieza', 70, 420, 7, 48, 22], ['Frutos secos', 'puñado', 30, 600, 18, 14, 52],
+  ['Patatas de bolsa', 'bolsa pequeña', 40, 540, 6, 50, 34], ['Helado', 'bola', 60, 200, 3.5, 24, 11], ['Barrita de proteína', 'barrita', 55, 360, 35, 35, 12],
+  ['Proteína en polvo', 'cazo', 30, 390, 78, 8, 6], ['Fruta', 'pieza', 150, 55, 0.5, 13, 0.2], ['Refresco', 'lata', 330, 42, 0, 10.6, 0],
+  ['Cerveza', 'caña', 200, 43, 0.5, 3.6, 0], ['Vino', 'copa', 150, 83, 0.1, 2.6, 0], ['Café con leche', 'taza', 200, 35, 2.2, 3.3, 1.3],
+];
+/** Se apuntan para llevar la cuenta; no aportan calorías apreciables. */
+export const SUPPLEMENTS = [['Magnesio', 'pastilla'], ['Creatina', 'toma'], ['Vitamina D', 'pastilla'], ['Omega 3', 'cápsula'], ['Multivitamínico', 'pastilla'], ['Otro suplemento', 'toma']];

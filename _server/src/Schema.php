@@ -75,7 +75,7 @@ final class Schema
         ],
         'routines' => ['name' => ['str', 80, null, true], 'items' => ['str', 3000, null, true]],
         'foods' => [
-            'date' => ['date', null, null, true], 'meal' => ['enum', ['desayuno', 'comida', 'merienda', 'cena'], null, true],
+            'date' => ['date', null, null, true], 'meal' => ['enum', ['desayuno', 'comida', 'merienda', 'cena', 'extra'], null, true],
             'name' => ['str', 120, null, true], 'grams' => ['num', 0, 5000], 'kcal' => ['num', 0, 10000, true],
             'protein_g' => ['num', 0, 1000], 'carbs_g' => ['num', 0, 1000], 'fat_g' => ['num', 0, 1000],
             'veg_g' => ['num', 0, 5000],

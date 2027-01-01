@@ -1,18 +1,19 @@
 // Comida: objetivos diarios y registro rápido (recientes, lista, a mano o por código de barras).
 import { add, h, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat, meter, iconButton, num, shortDate } from '../ui.js';
 import { localDate, parseNum, nutritionTargets, adaptiveTdee } from '../logic.js';
-import { FOODS } from '../data.js';
+import { FOODS, EXTRAS, SUPPLEMENTS } from '../data.js';
 
-const MEALS = { desayuno: 'Desayuno', comida: 'Comida', merienda: 'Merienda', cena: 'Cena' };
+const MEALS = { desayuno: 'Desayuno', comida: 'Comida', merienda: 'Merienda', cena: 'Cena', extra: 'Extras' };
 let date = null;
 let tab = 'foods';
 
-const mealNow = (hour = new Date().getHours()) => (hour < 11 ? 'desayuno' : hour < 16 ? 'comida' : hour < 19 ? 'merienda' : 'cena');
+const mealNow = (hour = new Date().getHours()) => (hour < 6 || hour >= 23 ? 'extra' : hour < 11 ? 'desayuno' : hour < 16 ? 'comida' : hour < 19 ? 'merienda' : 'cena');
 const macro = (v) => Math.min(1000, Math.round(v * 10) / 10); // tope que admite el servidor
 const sum = (rows, key) => rows.reduce((s, r) => s + (r[key] || 0), 0);
 const macros = (f) => `${num(f.kcal)} kcal. P ${num(f.protein_g || 0)}, H ${num(f.carbs_g || 0)}, G ${num(f.fat_g || 0)}`;
 
 function adder(ctx, foods, meal) {
+  if (meal === 'extra') tab = 'extras';
   const save = async (food) => {
     await ctx.save('foods', { date, meal, ...food });
     closeSheet(); ctx.render();
@@ -29,7 +30,41 @@ function adder(ctx, foods, meal) {
       } }, 'Añadir'));
   };
 
+  /** Cantidad por unidades: chocolatinas, pastillas… `per` calcula lo que suman `n`. */
+  const units = (name, unit, per, dose) => {
+    let n = 1;
+    const count = h('strong', { id: 'units' }, '1'), total = h('p', { class: 'hint', id: 'units-total' });
+    const mg = dose && h('input', { id: 'dose', inputmode: 'numeric', placeholder: 'La que ponga el envase' });
+    const paint = () => {
+      const food = per(n);
+      count.textContent = String(n);
+      total.textContent = `${n} × ${unit}${food.grams ? `, ${num(food.grams)} g` : ''}: ${num(food.kcal)} kcal`;
+    };
+    const step = (delta) => () => { n = Math.min(20, Math.max(1, n + delta)); paint(); };
+    paint();
+    sheet(name,
+      h('div', { class: 'stepper' }, h('button', { type: 'button', 'aria-label': 'Una menos', onclick: step(-1) }, '−'), count, h('button', { type: 'button', 'aria-label': 'Una más', id: 'more', onclick: step(1) }, '+')),
+      total, mg && field('Miligramos por unidad (opcional)', mg),
+      h('button', { class: 'primary k-food', id: 'add-units', onclick: () => {
+        const strength = mg ? Math.round(parseNum(mg.value)) : 0;
+        save({ ...per(n), name: `${name} × ${n}${strength > 0 ? ` (${strength} mg)` : ''}`.slice(0, 120) });
+      } }, 'Añadir'));
+  };
+
   const panels = {
+    extras() {
+      const list = (entries) => h('ul', { class: 'list' }, entries);
+      return [list(EXTRAS.map(([name, unit, g, kcal, p, c, f]) => row({
+        title: name, detail: `1 ${unit}: ${Math.round((kcal * g) / 100)} kcal`,
+        onclick: () => units(name, unit, (n) => {
+          const k = (g * n) / 100;
+          return { name, grams: g * n, kcal: Math.round(kcal * k), protein_g: macro(p * k), carbs_g: macro(c * k), fat_g: macro(f * k) };
+        }),
+      }))),
+      h('h3', {}, 'Suplementos'),
+      list(SUPPLEMENTS.map(([name, unit]) => row({ title: name, onclick: () => units(name, unit, () => ({ name, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }), true) }))),
+      h('p', { class: 'muted small' }, 'Cifras aproximadas. Los suplementos solo se anotan: la dosis la marca el envase o tu médico.')];
+    },
     recent() {
       const seen = new Map();
       for (const f of [...foods].sort((a, b) => b.created_at_utc.localeCompare(a.created_at_utc))) if (!seen.has(f.name)) seen.set(f.name, f);
@@ -81,7 +116,7 @@ function adder(ctx, foods, meal) {
   };
 
   const open = () => sheet(`Añadir a ${MEALS[meal].toLowerCase()}`,
-    segmented([['recent', 'Recientes'], ['foods', 'Lista'], ['quick', 'A mano'], ['barcode', 'Código']], tab, (t) => { tab = t; open(); }),
+    segmented([['recent', 'Recientes'], ['foods', 'Lista'], ['extras', 'Extras'], ['quick', 'A mano'], ['barcode', 'Código']], tab, (t) => { tab = t; open(); }),
     panels[tab]());
   open();
 }
@@ -137,7 +172,7 @@ export async function render(root, ctx) {
         h('div', { class: 'heading' }, h('h3', {}, items.length ? `${label}, ${num(sum(items, 'kcal'))} kcal` : label),
           h('button', { type: 'button', id: `add-${meal}`, onclick: () => adder(ctx, foods, meal) }, 'Añadir')),
         items.length > 0 && h('ul', { class: 'list' }, items.map((f) => row({
-          title: f.name, detail: `${f.grams ? `${num(f.grams)} g. ` : ''}${macros(f)}`, attrs: { 'data-id': f.id, 'data-status': f._status },
+          title: f.name, detail: f.kcal ? `${f.grams ? `${num(f.grams)} g. ` : ''}${macros(f)}` : 'Anotado, sin calorías', attrs: { 'data-id': f.id, 'data-status': f._status },
           right: iconButton('close', `Borrar ${f.name}`, async () => { if (confirm(`¿Borrar ${f.name}?`)) { await ctx.remove(f.id); ctx.render(); } }),
         }))));
     }),
