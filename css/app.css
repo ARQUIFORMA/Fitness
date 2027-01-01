@@ -19,7 +19,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 header { display: flex; align-items: center; gap: 6px; max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 6px; }
-h1 { flex: 1; margin: 0; font: 700 38px/1.1 var(--display); }
+h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; font: 700 38px/1.1 var(--display); }
 h2 { margin: 0; font: 700 26px/1.1 var(--display); }
 h3 { margin: 0 0 6px; font: 700 21px/1.2 var(--display); }
 p { margin: 0 0 8px; }
@@ -248,3 +248,13 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 #sheet .bullets + h3, #sheet section + h3 { margin-top: 16px; }
 #rest button.icon { border: 0; }
 #rest > button:not(.icon) { padding: 8px 12px; }
+
+/* Apuntar repeticiones en las sesiones guiadas. */
+.work button { background: transparent; border: 1px solid currentColor; }
+#change-exercise { margin-top: 6px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.title-row h3 { margin: 0; }
+.title-row button { flex: none; min-height: 40px; }
+.stepper input { width: 120px; text-align: center; font: 700 34px var(--display); }
+.rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rounds input { padding: 8px 4px; text-align: center; font-weight: 600; }

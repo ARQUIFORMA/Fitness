@@ -117,6 +117,8 @@ def clean(page):
 def shot(page, name, full=False):
     page.wait_for_timeout(250)
     clean(page)
+    width = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
+    assert width[0] <= width[1], f"{name}: la página se sale de ancho {width}"
     page.screenshot(path=str(SHOTS / f"{name}.png"), full_page=full)
 
 
@@ -384,10 +386,14 @@ try:
         shot(page, "25-amrap")
         page.click("#stop")
         expect(page.locator("#done-rounds")).to_have_text("2 rondas")
+        expect(page.locator("[data-record='Sentadilla al aire'] .rounds input")).to_have_count(2)
+        expect(page.locator("[data-record='Burpees'] .rounds input").first).to_have_value("10")
         page.click("#save-session")
         expect(page.locator("#toast")).to_contain_text("Sesión guardada")
         row_when(page, "Sessions", lambda r: r["kind"] == "home" and "2 rondas" in r.get("notes", ""))
-        step("cronos: AMRAP con rondas contadas y guardado")
+        synced(page)
+        assert [str(r["reps"]) for r in rows("Strength_Sets") if r["exercise"] == "Burpees"] == ["10", "10"], rows("Strength_Sets")
+        step("cronos: AMRAP con rondas contadas y guardado, con las repeticiones de cada ronda")
 
         nav(page, "progress")
         tab(page, "weight")
@@ -471,7 +477,7 @@ try:
         with page.expect_download() as d:
             page.click("#export-json")
         export = json.loads(pathlib.Path(d.value.path()).read_text())
-        assert len(export["sets"]) == 6 and len(export["runs"]) == 5 and len(export["foods"]) == 5 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
+        assert len(export["sets"]) == 10 and len(export["runs"]) == 5 and len(export["foods"]) == 5 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
         step("perfil guardado y exportación JSON completa")
 
         nav(page, "home")
@@ -709,6 +715,49 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         assert page.evaluate("window.__sonidos") > 0
         page.click("text=Descartar")
         step("silencio: ni pitidos ni voz, destellos por color en la sesión guiada y al acabar el descanso")
+
+        nav(page, "train"); tab(page, "home")
+        page.locator("#circuits .row-hit", has_text="Calistenia básica").click()
+        page.click("#start-circuit")
+        page.click("#play")
+        page.click("#skip")
+        expect(page.locator("#step")).to_have_text("Flexiones inclinadas")
+        page.clock.run_for(42000)
+        expect(page.locator("#rec h3")).to_have_text("Flexiones inclinadas")
+        page.fill("#rec-value", "14")
+        shot(page, "34-apuntar-en-descanso")
+        page.click("#rec-change")
+        page.locator("#similar").get_by_role("button", name="Flexiones", exact=True).click()
+        expect(page.locator("#rec h3")).to_have_text("Flexiones")
+        expect(page.locator("#rec-value")).to_have_value("14")
+        page.click("#stop")
+        expect(page.locator("[data-record='Flexiones'] .rounds input").first).to_have_value("14")
+        shot(page, "35-terminado-reps", full=True)
+        page.click("#save-session")
+        expect(page.locator("#toast")).to_contain_text("Sesión guardada")
+        synced(page)
+        row_when(page, "Strength_Sets", lambda r: r["exercise"] == "Flexiones" and str(r["reps"]) == "14")
+        step("en casa: reps apuntadas en el descanso y cambio por un ejercicio parecido")
+
+        nav(page, "home")
+        expect(page.locator("#record-card")).to_be_visible()
+        shot(page, "36-apunta-lo-hecho")
+        page.click("#record-open")
+        page.locator("[data-record='Burpees'] .rounds input").first.fill("12")
+        page.locator("[data-record='Burpees'] button", has_text="Cambiar").click()
+        page.locator("#similar").get_by_role("button", name="Burpees sin salto", exact=True).click()
+        expect(page.locator("[data-record='Burpees sin salto'] .rounds input").first).to_have_value("12")
+        shot(page, "37-apuntar-despues", full=True)
+        page.click("#save-record")
+        expect(page.locator("#toast")).to_contain_text("Apuntado")
+        synced(page)
+        row_when(page, "Strength_Sets", lambda r: r["exercise"] == "Burpees sin salto" and str(r["reps"]) == "12")
+        page.locator("#history .row-hit", has_text="Quema total").first.click()
+        expect(page.locator("#sheet")).to_contain_text("12 reps")
+        page.click("#sheet [aria-label=Cerrar]")
+        nav(page, "home")
+        expect(page.locator("#record-card")).to_have_count(0)
+        step("una sesión ya guardada se puede apuntar después y sale en el historial")
 
         # Modo demo, como en GitHub Pages: copia desde «Safari» y restaurada en la app instalada.
         web = "https://arquiforma.github.io/Fitness/"

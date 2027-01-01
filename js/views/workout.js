@@ -1,8 +1,8 @@
 // Entreno guiado: una fila por serie. Se apunta en directo lo hecho, lo que no y por qué.
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, stat, empty, row, chips, startRest, stopRest, unlockAudio, keepAwake, share, num } from '../ui.js';
 import { fromKg, toKg, parseNum, localDate, suggestNext, loadCheck, platesPerSide, records, newRecords, volume, working, fmtTime, REASONS } from '../logic.js';
-import { EXERCISES, MUSCLES, TIMED } from '../data.js';
-import { adaptItems, currentLimits } from '../adapt.js';
+import { EXERCISES, MUSCLES, TIMED, similar } from '../data.js';
+import { adaptItems, adaptMove, currentLimits, limitFor } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
 import { doneList, weekChallenge, amount } from '../stats.js';
@@ -101,7 +101,10 @@ export function launch(ctx, s, kind = 'run') {
 }
 
 /** Buscador de ejercicios en un panel. */
-export async function pickExercise(ctx, onPick) {
+export async function pickExercise(ctx, onPick, { title = 'Añadir ejercicio', like = '' } = {}) {
+  // Al cambiar uno por otro, primero los parecidos que no chocan con tus lesiones.
+  const limits = like ? currentLimits(ctx.user.profile ?? {}, await ctx.list('checks')) : [];
+  const near = like ? similar(like).filter((n) => !limitFor(n, limits) && adaptMove(n, limits) === n) : [];
   const own = [...new Set((await ctx.list('sets')).sort(byTime).reverse().map((s) => s.exercise))];
   const known = new Set(EXERCISES.map((e) => e.name));
   const all = [...EXERCISES, ...own.filter((n) => !known.has(n)).map((name) => ({ name, muscle: '' }))];
@@ -122,7 +125,8 @@ export async function pickExercise(ctx, onPick) {
   search.addEventListener('input', paint);
   muscle.addEventListener('change', paint);
   paint();
-  sheet('Añadir ejercicio', search, muscle, list);
+  sheet(title, near.length > 0 && [h('h3', {}, 'Parecidos'),
+    h('div', { class: 'chips', id: 'similar' }, near.map((n) => h('button', { type: 'button', onclick: () => choose(n) }, n))), h('h3', {}, 'Otro')], search, muscle, list);
 }
 
 function plates(kg, unit) {
@@ -348,7 +352,7 @@ export async function render(root, ctx) {
     sheet(item.exercise,
       guide && h('button', { class: 'wide', id: 'how-to', onclick: () => ctx.go('guide', { id: guide.id }) }, 'Ver cómo hacerlo'),
       pending(item).length > 0 && h('div', { class: 'buttons' },
-        h('button', { id: 'swap-exercise', onclick: () => askReason('¿Por qué lo cambias?', (reason) => pickExercise(ctx, (name) => swap(item, name, reason))) }, 'Cambiar por otro'),
+        h('button', { id: 'swap-exercise', onclick: () => askReason('¿Por qué lo cambias?', (reason) => pickExercise(ctx, (name) => swap(item, name, reason), { title: 'Cambiar ejercicio', like: item.exercise })) }, 'Cambiar por otro'),
         h('button', { id: 'skip-exercise', onclick: () => askReason('¿Por qué lo saltas?', (reason) => skipRest(item, reason)) }, 'Saltar ejercicio')),
       field('Descanso', rest), field('Ajuste de máquina', note),
       h('div', { class: 'buttons' },

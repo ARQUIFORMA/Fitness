@@ -1,8 +1,11 @@
 // Sesión guiada por tiempo con voz: series de carrera (con GPS), circuitos, estaciones y cronos.
 import { add, h, field, options, toast, speak, beep, unlockAudio, stopRest, keepAwake, flash, empty, meter, num } from '../ui.js';
 import { fmtTime, parseNum, REASONS, gpsAccept, pathMeters, recentPace, trackStats } from '../logic.js';
+import { TIMED } from '../data.js';
 import { why as studies } from '../science.js';
 import { painAsk } from './pain.js';
+import { pickExercise } from './workout.js';
+import { stepper, editor, saveRecords, badRecord } from './reps.js';
 
 const isRest = (label) => /^(Descansa|Recupera|Prepárate)/.test(label);
 const minSec = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
@@ -25,7 +28,60 @@ export function render(root, ctx) {
   const next = h('p', { class: 'muted' });
   const note = h('p', { class: 'hint', id: 'step-note' });
   const live = h('p', { class: 'hint', id: 'live-gps', hidden: true });
-  const card = h('section', { class: `block center ${kind === 'run' ? 'k-run' : kind === 'hyrox' ? 'k-hyrox' : 'k-home'}` }, label, note, clock, pace, live, next);
+  // Lo hecho en cada tramo de ejercicio, y cambiar uno por otro parecido sobre la marcha.
+  const records = [];
+  const recBox = h('section', { class: 'block', id: 'rec', hidden: true });
+  const change = h('button', { type: 'button', id: 'change-exercise', hidden: !steps.some((s) => s.exercise), onclick: () => {
+    const from = Math.max(0, current);
+    const old = steps.slice(from).find((s) => s.exercise)?.exercise;
+    if (old) pickExercise(ctx, (name) => swap(from, old, name), { title: `Cambiar ${old}`, like: old });
+  } }, 'Cambiar ejercicio');
+  const card = h('section', { class: `block center ${kind === 'run' ? 'k-run' : kind === 'hyrox' ? 'k-hyrox' : 'k-home'}` }, label, note, clock, pace, live, next, change);
+
+  function show() {
+    const s = steps[current];
+    note.textContent = s.note ?? '';
+    label.textContent = s.label;
+    pace.textContent = s.pace ? `Ritmo ${paceText(s.pace)}` : '';
+    next.textContent = steps[current + 1] ? `Después: ${steps[current + 1].label}` : 'Último tramo';
+    change.hidden = !steps.slice(current).some((x) => x.exercise);
+    change.textContent = isRest(s.label) ? 'Cambiar el siguiente' : 'Cambiar ejercicio';
+  }
+
+  /** Cambia `old` por `name` desde el tramo `from` hasta el final. */
+  function swap(from, old, name) {
+    for (const s of steps.slice(from)) {
+      if (s.label === `Descansa. Siguiente: ${old}`) s.label = `Descansa. Siguiente: ${name}`;
+      if (s.exercise !== old) continue;
+      s.exercise = name;
+      if (s.label === old) s.label = name;
+      if (s.note) s.note = s.count ? `${s.count} ${name}` : name;
+    }
+    for (const r of records) if (r.step >= from && r.exercise === old) r.exercise = name;
+    if (current >= 0 && current < steps.length) show();
+    toast(`Cambiado por ${name}`);
+  }
+
+  function askAmount(record) {
+    const before = records.filter((r) => r !== record && r.exercise === record.exercise && r.value).at(-1)?.value ?? '';
+    recBox.hidden = false;
+    recBox.replaceChildren(
+      h('div', { class: 'title-row' }, h('h3', {}, record.exercise),
+        h('button', { type: 'button', id: 'rec-change', onclick: () => pickExercise(ctx, (name) => { swap(record.step, record.exercise, name); askAmount(record); }, { title: `Cambiar ${record.exercise}`, like: record.exercise }) }, 'Cambiar')),
+      h('p', { class: 'muted small' }, TIMED.has(record.exercise) ? '¿Cuántos segundos has aguantado?' : '¿Cuántas repeticiones has hecho?'),
+      stepper(record, before));
+  }
+
+  /** Al salir de un tramo de ejercicio queda anotado, para poner cuánto has hecho. */
+  function closeStep() {
+    const s = steps[current];
+    if (!s?.exercise || records.some((r) => r.step === current)) return;
+    const spent = Math.min(s.seconds, Math.round(ran() - stepStart));
+    if (spent < 3) return; // saltado sin hacerlo
+    const record = { step: current, exercise: s.exercise, value: TIMED.has(s.exercise) ? String(spent) : String(s.count ?? ''), at: new Date().toISOString() };
+    records.push(record);
+    askAmount(record);
+  }
 
   // Rondas de un AMRAP.
   let rounds = 0;
@@ -62,6 +118,13 @@ export function render(root, ctx) {
     if (meters >= 100 && seconds > 30) splits.push(`${s.label}: ${paceText((seconds / meters) * 1000)}`);
   }
 
+  /** Si la app estuvo en segundo plano, los tramos que pasaron quedan en blanco para rellenarlos. */
+  function missed(to) {
+    for (let j = current + 1; current >= 0 && j < to; j++) {
+      if (steps[j].exercise) records.push({ step: j, exercise: steps[j].exercise, value: '', at: new Date().toISOString() });
+    }
+  }
+
   function gpsLine() {
     if (watch === null || !points.length || pausedAt) return;
     const s = steps[current], now = recentPace(points, Date.now());
@@ -95,18 +158,17 @@ export function render(root, ctx) {
 
   function paint() {
     const { i, left } = where();
-    if (i === steps.length) { flash('go', 'Sesión terminada'); return finish(); }
+    if (i === steps.length) { closeStep(); missed(i); flash('go', 'Sesión terminada'); return finish(); }
     if (i !== current) {
       lap();
+      closeStep();
+      missed(i);
       current = i;
       stepStart = ran();
       mark = { meters: pathMeters(points), at: stepStart };
       const s = steps[i];
-      note.textContent = s.note ?? '';
       if (round) round.hidden = isRest(s.label);
-      label.textContent = s.label;
-      pace.textContent = s.pace ? `Ritmo ${paceText(s.pace)}` : '';
-      next.textContent = steps[i + 1] ? `Después: ${steps[i + 1].label}` : 'Último tramo';
+      show();
       card.classList.toggle('work', !isRest(s.label));
       beep();
       flash(isRest(s.label) ? 'rest' : 'go', s.label, s.pace ? `Ritmo ${paceText(s.pace)}` : s.note ?? '');
@@ -141,7 +203,14 @@ export function render(root, ctx) {
   function finish() {
     clearInterval(tick);
     release();
-    if (current < steps.length) lap();
+    if (current < steps.length) { lap(); closeStep(); }
+    // En un AMRAP cada ronda es una serie de lo que ponía la lista.
+    const amrap = steps.findIndex((s) => s.moves);
+    if (amrap >= 0 && current >= amrap) {
+      for (const m of steps[amrap].moves) {
+        for (let r = 0; r < Math.min(100, Math.max(1, rounds)); r++) records.push({ step: amrap, exercise: m.exercise, value: m.count && rounds ? String(Math.min(500, m.count)) : '', at: new Date().toISOString() });
+      }
+    }
     stopGps();
     const stats = points.length > 1 ? trackStats(points) : null;
     const duration = Math.min(86400, Math.round(Math.min(ran(), total)));
@@ -155,12 +224,17 @@ export function render(root, ctx) {
         .filter(Boolean).join(', ').slice(0, 500);
       return text ? { notes: text } : {};
     };
-    const save = async () => {
+    const save = async (e) => {
+      if (badRecord(records)) return toast('Revisa las repeticiones: de 0 a 500');
       const meters = km.value.trim() ? Math.round(parseNum(km.value) * 1000) : 0;
       if (!(meters >= 0 && meters <= 500000)) return toast('Revisa la distancia');
+      e.target.disabled = true;
       const route = stats && { splits: stats.splits.slice(0, 3000), track: stats.track.slice(0, 2500), elevation_m: stats.elevation_m };
       if (kind === 'run') await ctx.save('runs', { type: sport ?? 'run', title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, distance_m: meters, via: 'guided', ...route, ...notes() });
-      else await ctx.save('sessions', { kind, title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, ...notes() });
+      else {
+        const session = await ctx.save('sessions', { kind, title: title.slice(0, 80), started_at_utc: startedAt, duration_s: duration, ...notes() });
+        await saveRecords(ctx, session.id, records);
+      }
       toast('Sesión guardada');
       ctx.go(ctx.load('assess') ? 'assess' : 'home');
     };
@@ -169,6 +243,7 @@ export function render(root, ctx) {
       counter && h('p', { class: 'hint', id: 'done-rounds' }, `${rounds} rondas`),
       splits.length > 0 && h('ul', { class: 'bullets', id: 'done-splits' }, splits.map((t) => h('li', {}, t)))),
       kind === 'run' && field('Distancia en km (opcional)', km),
+      kind !== 'run' && [h('h3', {}, 'Lo que has hecho'), h('p', { class: 'muted small' }, 'Cuenta para tu historial. Lo que dejes en blanco no se guarda.'), editor(ctx, records)],
       field('¿La hiciste entera?', why),
       painAsk(ctx),
       h('button', { class: 'primary', id: 'save-session', onclick: save }, 'Guardar sesión'),
@@ -176,6 +251,6 @@ export function render(root, ctx) {
   }
 
   const gpsOption = useGps && h('label', { class: 'check' }, useGps, h('span', {}, 'Grabar recorrido y ritmo con GPS'));
-  add(root, h('h3', {}, title), basis && studies(basis.ids, basis.note, '¿En qué se basa?'), card, progress, gpsOption, round, main, controls);
+  add(root, h('h3', {}, title), basis && studies(basis.ids, basis.note, '¿En qué se basa?'), card, recBox, progress, gpsOption, round, main, controls);
   return () => { clearInterval(tick); release(); stopGps(); window.speechSynthesis?.cancel(); };
 }

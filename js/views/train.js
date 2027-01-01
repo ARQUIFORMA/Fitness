@@ -2,7 +2,7 @@
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat } from '../ui.js';
 import { localDate, parseTime, parseNum, fmtTime, bestStations, timerSteps, LABELS, STATIONS } from '../logic.js';
 import { generateWorkout, freshMuscles, hyroxTraining, stationTargets } from '../plans.js';
-import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF } from '../data.js';
+import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF, parseMove } from '../data.js';
 import { startWorkout, launch, pickExercise } from './workout.js';
 import { currentLimits, adaptMove } from '../adapt.js';
 import { plyoFor } from '../assess.js';
@@ -100,7 +100,7 @@ async function generate(root, ctx) {
 const circuitSteps = (c) => {
   const moves = Array.from({ length: c.rounds }, () => c.moves).flat();
   return [{ label: 'Prepárate', seconds: 10 }, ...moves.flatMap((m, i) => [
-    { label: m, seconds: c.work },
+    { label: m, seconds: c.work, exercise: m },
     ...(i < moves.length - 1 ? [{ label: `Descansa. Siguiente: ${moves[i + 1]}`, seconds: c.rest }] : []),
   ])];
 };
@@ -128,7 +128,11 @@ function timer(ctx, [mode, title, detail, settings]) {
       }
       closeSheet();
       const name = mode === 'tabata' ? `Intervalos ${values.work}/${values.rest} × ${values.rounds}` : `${title} ${values.minutes} min`;
-      ctx.go('player', { title: name, kind: 'home', counter: mode === 'amrap', steps: timerSteps(mode, { ...values, moves: moves.value.split('\n').map((t) => t.trim()).filter(Boolean) }) });
+      const list = moves.value.split('\n').map((t) => t.trim()).filter(Boolean);
+      // Cada tramo sabe qué ejercicio es, para poder apuntar lo hecho.
+      const steps = timerSteps(mode, { ...values, moves: list }).map((s) => (!s.note ? s
+        : mode === 'amrap' ? { ...s, moves: list.map(parseMove) } : { ...s, ...parseMove(s.note) }));
+      ctx.go('player', { title: name, kind: 'home', counter: mode === 'amrap', steps });
     } }, 'Preparar'));
 }
 

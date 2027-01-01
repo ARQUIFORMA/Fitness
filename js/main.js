@@ -6,7 +6,7 @@ import { h, toast, icon, closeSheet, alertOn, setAlert, paintSound } from './ui.
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
 const TABS = { home: ['Hoy', 'home'], train: ['Entrenar', 'dumbbell'], run: ['Correr', 'run'], food: ['Comida', 'food'], progress: ['Progreso', 'chart'] };
 // Pantallas sin pestaña propia: [pestaña que queda marcada, título]
-const SUB = { workout: ['train', 'Entreno'], player: ['train', 'Guiado'], hyrox: ['train', 'Simulacro'], checklist: ['train', 'Sesión'], guide: ['train', 'Técnica'], bodyfat: ['progress', 'Grasa corporal'], mark: ['progress', 'Marca'], calendar: ['home', 'Calendario'], assess: ['home', 'Test inicial'], profile: [null, 'Perfil'] };
+const SUB = { workout: ['train', 'Entreno'], player: ['train', 'Guiado'], hyrox: ['train', 'Simulacro'], checklist: ['train', 'Sesión'], guide: ['train', 'Técnica'], bodyfat: ['progress', 'Grasa corporal'], mark: ['progress', 'Marca'], calendar: ['home', 'Calendario'], assess: ['home', 'Test inicial'], profile: [null, 'Perfil'], reps: ['progress', 'Apuntar'] };
 const PENDING = [['workout', 'workout', 'Tienes un entreno a medias. Continuar'], ['assess', 'assess', 'Test a medias. Continuar'],
   ['hyrox', 'hyrox', 'Simulacro en marcha. Continuar'], ['gps', 'run', 'Grabación sin terminar. Continuar'], ['checklist', 'checklist', 'Sesión a medias. Continuar']];
 const CACHE_KEY = 'fitness.user';
@@ -141,7 +141,7 @@ async function refresh() {
   try {
     const changed = await ctx.sync.pull();
     // No se repinta mientras se escribe ni con un panel abierto o un entreno guiado en marcha.
-    if (changed && $('sheet').hidden && view !== 'player' && view !== 'assess' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) await render();
+    if (changed && $('sheet').hidden && view !== 'player' && view !== 'assess' && view !== 'reps' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) await render();
   } catch { /* se reintentará al volver la conexión */ }
 }
 

@@ -6,7 +6,7 @@ import * as K from '../js/stats.js';
 import { weekSchedule, planStart } from '../js/schedule.js';
 import * as M from '../js/marks.js';
 import * as G from '../js/goals.js';
-import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
+import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS, CIRCUITS, TIMED, similar, parseMove } from '../js/data.js';
 import { createSync } from '../js/sync.js';
 import * as T from '../js/technique.js';
 import { joints, poseAt } from '../js/figure.js';
@@ -570,4 +570,15 @@ test('copia de seguridad: se valida al leerla y no pisa lo más nuevo', async ()
   saved.set('a', { ...saved.get('a'), data: { ...set, reps: 9, updated_at_utc: '2027-02-01T10:00:00.000Z' } });
   assert.equal(await restoreBackup(store, records), 0);
   assert.equal(saved.get('a').data.reps, 9);
+});
+
+test('parecidos para cambiar un ejercicio y movimientos de un crono', () => {
+  assert.ok(similar('Flexiones inclinadas').includes('Flexiones'));
+  assert.ok(!similar('Flexiones').includes('Flexiones'));
+  for (const move of CIRCUITS.flatMap((c) => c.moves)) assert.ok(similar(move).length, `sin parecidos: ${move}`);
+  assert.deepEqual(parseMove('10 burpees'), { exercise: 'Burpees', count: 10 });
+  assert.deepEqual(parseMove('15 x sentadillas'), { exercise: 'Sentadilla al aire', count: 15 });
+  assert.deepEqual(parseMove('200 m remo'), { exercise: '200 m remo', count: null });
+  assert.deepEqual(parseMove('Flexión'), { exercise: 'Flexiones', count: null });
+  assert.ok(TIMED.has('Plancha lateral izquierda') && TIMED.has('Sentadilla isométrica'));
 });

@@ -1,7 +1,7 @@
 // Progreso: historial, marcas y objetivos, volumen por músculo y peso corporal.
 import { add, h, sheet, closeSheet, segmented, heading, row, empty, stat, meter, share, shortDate, num } from '../ui.js';
 import { fromKg, volume, working, fmtTime, LABELS, REASONS } from '../logic.js';
-import { MUSCLES, MUSCLE_OF } from '../data.js';
+import { MUSCLES, MUSCLE_OF, TIMED } from '../data.js';
 import { allEntries, groups, value } from '../marks.js';
 import { why, allSources } from '../science.js';
 import { markForm, goalRow, format, title } from './mark.js';
@@ -21,15 +21,17 @@ async function history(root, ctx) {
     const own = sets.filter((s) => s.session_id === session.id).sort(byTime);
     const times = splits.filter((s) => s.session_id === session.id).sort((a, b) => a.seq - b.seq);
     const names = [...new Set(own.map((s) => s.exercise))];
+    const qty = (s) => (TIMED.has(s.exercise) ? fmtTime(s.reps * 1000) : `${s.reps} reps`);
     const describe = (s) => (s.status === 'skipped' ? `no hecha (${REASONS[s.reason]?.toLowerCase() ?? 'sin motivo'})`
-      : `${s.warmup ? 'calentar ' : ''}${fromKg(s.weight_kg, unit)} ${unit} × ${s.reps}${s.status === 'partial' ? ` de ${s.plan_reps ?? '?'}${s.reason ? `, ${REASONS[s.reason].toLowerCase()}` : ''}` : ''}`);
+      : `${s.warmup ? 'calentar ' : ''}${s.weight_kg ? `${fromKg(s.weight_kg, unit)} ${unit} × ${s.reps}` : qty(s)}${s.status === 'partial' ? ` de ${s.plan_reps ?? '?'}${s.reason ? `, ${REASONS[s.reason].toLowerCase()}` : ''}` : ''}`);
     const title = session.title || KINDS[session.kind];
     const done = working(own);
     sheet(title, h('p', { class: 'muted' }, shortDate(session.started_at_utc)),
-      h('div', { class: 'stats' }, session.duration_s && stat(fmtTime(session.duration_s * 1000), 'duración'), done.length > 0 && stat(String(done.length), 'series'), done.length > 0 && stat(num(fromKg(volume(own), unit)), `${unit} movidos`), session.rpe && stat(String(session.rpe), 'esfuerzo')),
+      h('div', { class: 'stats' }, session.duration_s && stat(fmtTime(session.duration_s * 1000), 'duración'), done.length > 0 && stat(String(done.length), 'series'), volume(own) > 0 && stat(num(fromKg(volume(own), unit)), `${unit} movidos`), session.rpe && stat(String(session.rpe), 'esfuerzo')),
       session.notes && h('p', { class: 'muted' }, session.notes),
       names.length > 0 && h('ul', { class: 'list' }, names.map((n) => row({ kind: 'k-gym', title: n, detail: own.filter((s) => s.exercise === n).map(describe).join(', ') }))),
       times.length > 0 && h('ul', { class: 'list' }, times.map((s) => row({ kind: 'k-hyrox', title: LABELS[s.segment], right: h('strong', {}, fmtTime(s.duration_ms)) }))),
+      !own.length && session.kind !== 'gym' && h('button', { class: 'primary k-home', id: 'add-reps', onclick: () => ctx.go('reps', { id: session.id }) }, 'Apuntar repeticiones'),
       names.length > 0 && h('button', { class: 'primary k-gym', onclick: () => startWorkout(ctx, title, names.map((n) => ({ exercise: n, sets: own.filter((s) => s.exercise === n && !s.warmup).length || 1 }))) }, 'Repetir este entreno'),
       h('div', { class: 'buttons' },
         h('button', { onclick: () => share(`${title}, ${shortDate(session.started_at_utc)}: ${names.map((n) => `${n} (${own.filter((s) => s.exercise === n).map(describe).join(', ')})`).join('; ') || fmtTime((session.duration_s || 0) * 1000)}`) }, 'Compartir'),
@@ -44,7 +46,7 @@ async function history(root, ctx) {
   const items = [
     ...sessions.map((s) => {
       const own = working(sets.filter((x) => x.session_id === s.id));
-      const info = own.length ? `${own.length} series, ${num(fromKg(volume(own), unit))} ${unit}` : s.duration_s ? fmtTime(s.duration_s * 1000) : KINDS[s.kind];
+      const info = own.length ? `${own.length} series${volume(own) ? `, ${num(fromKg(volume(own), unit))} ${unit}` : ''}` : s.duration_s ? fmtTime(s.duration_s * 1000) : KINDS[s.kind];
       return { at: s.started_at_utc, node: row({ kind: `k-${s.kind}`, title: s.title || KINDS[s.kind], detail: `${shortDate(s.started_at_utc)}, ${info}`, onclick: () => open(s), attrs: { 'data-id': s.id, 'data-status': s._status } }) };
     }),
     ...runs.map((r) => ({ at: r.started_at_utc, node: row({ kind: 'k-run', title: `${num(r.distance_m / 1000, 2)} km`, detail: `${shortDate(r.started_at_utc)}, ${fmtTime(r.duration_s * 1000)}`, onclick: () => runDetail(ctx, r), attrs: { 'data-id': r.id, 'data-status': r._status } }) })),

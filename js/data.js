@@ -29,7 +29,7 @@ export const EXERCISES = Object.entries(BY_MUSCLE).flatMap(([muscle, list]) => l
 }));
 export const MUSCLE_OF = Object.fromEntries(EXERCISES.map((e) => [e.name, e.muscle]));
 /** Ejercicios que se miden en segundos en lugar de repeticiones. */
-export const TIMED = new Set(['Plancha', 'Plancha lateral', 'Hollow hold', 'Farmers carry']);
+export const TIMED = new Set(['Plancha', 'Plancha lateral', 'Plancha lateral izquierda', 'Plancha lateral derecha', 'Sentadilla isométrica', 'Paso del oso', 'Hollow hold', 'Farmers carry']);
 
 const day = (name, text) => ({ name, items: text.split('|').map((x) => { const [e, s, r] = x.split(':'); return [e, Number(s), Number(r)]; }) });
 
@@ -92,3 +92,33 @@ export const EXTRAS = [
 ];
 /** Se apuntan para llevar la cuenta; no aportan calorías apreciables. */
 export const SUPPLEMENTS = [['Magnesio', 'pastilla'], ['Creatina', 'toma'], ['Vitamina D', 'pastilla'], ['Omega 3', 'cápsula'], ['Multivitamínico', 'pastilla'], ['Otro suplemento', 'toma']];
+
+// Parecidos: para cambiar sobre la marcha por algo del mismo estilo.
+const FAMILIES = [
+  ['Flexiones', 'Flexiones inclinadas', 'Flexiones de rodillas', 'Flexiones declinadas', 'Flexiones diamante', 'Flexiones pica'],
+  ['Sentadilla al aire', 'Sentadilla', 'Sentadilla goblet', 'Sentadilla isométrica', 'Sentadilla con salto', 'Sentadilla y press con mochila'],
+  ['Zancadas alternas', 'Zancadas inversas', 'Zancadas caminando', 'Zancadas', 'Step-up'],
+  ['Puente de glúteo', 'Puente de glúteo a una pierna', 'Hip thrust'],
+  ['Burpees', 'Burpees sin salto', 'Burpees con salto largo', 'Burpee broad jumps', 'Escaladores', 'Paso del oso', 'Jumping jacks'],
+  ['Plancha', 'Plancha lateral', 'Plancha lateral izquierda', 'Plancha lateral derecha', 'Hollow hold', 'Dead bug', 'Russian twist', 'Crunch'],
+];
+
+export function similar(name) {
+  const family = FAMILIES.find((f) => f.includes(name));
+  if (family) return family.filter((n) => n !== name);
+  return EXERCISES.filter((e) => e.muscle === MUSCLE_OF[name] && e.name !== name).map((e) => e.name).slice(0, 6);
+}
+
+const plainText = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+// En un crono, "sentadillas" a secas son sin barra.
+const ALIAS = { sentadilla: 'Sentadilla al aire', sentadillas: 'Sentadilla al aire', flexion: 'Flexiones', zancada: 'Zancadas', dominada: 'Dominadas', burpee: 'Burpees' };
+
+/** "10 burpees" -> { exercise: 'Burpees', count: 10 } */
+export function parseMove(text) {
+  let [, number, rest = ''] = /^\s*(?:(\d{1,3})(?:\s*[x×])?\s+)?(.*?)\s*$/.exec(text) ?? [];
+  // "200 m remo" o "15 cal bici" no son repeticiones: se deja el texto entero.
+  if (/^(m|km|metros|cal|calorías|s|seg|segundos|min|minutos|kg)\b/i.test(rest)) [number, rest] = [undefined, text.trim()];
+  const known = ALIAS[plainText(rest)] ?? EXERCISES.find((e) => plainText(e.name) === plainText(rest))?.name;
+  return { exercise: (known ?? rest.charAt(0).toUpperCase() + rest.slice(1)).slice(0, 80), count: number ? Number(number) : null };
+}

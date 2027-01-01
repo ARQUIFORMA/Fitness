@@ -13,6 +13,7 @@ import { currentLimits, parseLimits, painLevel } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
 import { installCard } from './install.js';
+import { recordCard } from './reps.js';
 import { explainCalories } from './food.js';
 
 /** Próxima sesión: la de tu plan para hoy (o descanso) o, sin plan, un entreno según lo descansado. */
@@ -91,6 +92,7 @@ export async function render(root, ctx) {
   add(root, 
     h('p', { class: 'muted' }, new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })),
     installCard(ctx, blank),
+    recordCard(ctx, sessions, sets),
     ask && h('section', { class: 'block tagged k-hyrox' }, h('h3', {}, ask[0]), h('p', { class: 'muted' }, ask[1]),
       h('button', { class: 'primary k-hyrox', id: 'start-test', onclick: () => ctx.go('assess', { start: true }) }, ask[2])),
     morning && h('section', { class: 'block' }, morning),
