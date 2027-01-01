@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Esquema único: define columnas de la hoja y validación de entrada. */
 final class Schema
 {
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     public const COMMON = ['id', 'user_id', 'created_at_utc', 'updated_at_utc', 'synced_at_utc', 'source', 'external_id', 'schema_version', 'deleted'];
 
@@ -17,8 +17,11 @@ final class Schema
         'runs' => 'Runs',
         'routines' => 'Routines',
         'foods' => 'Nutrition_Logs',
+        'marks' => 'Marks',
         'audit' => 'Audit_Log',
     ];
+
+    public const REASONS = ['molestia', 'tiempo', 'peso', 'cansancio', 'material', 'otro'];
 
     public const SEGMENTS = ['run', 'transition', 'ski', 'sled_push', 'sled_pull', 'bbj', 'row', 'farmers', 'lunges', 'wallballs'];
 
@@ -46,6 +49,9 @@ final class Schema
             'set_index' => ['int', 1, 100, true], 'reps' => ['int', 0, 500, true], 'weight_kg' => ['num', 0, 500, true],
             'rpe' => ['num', 1, 10], 'rir' => ['int', 0, 10], 'rest_s' => ['int', 0, 3600],
             'superset' => ['str', 8], 'setup_note' => ['str', 120], 'done_at_utc' => ['datetime', null, null, true],
+            // Versión 3: lo previsto frente a lo hecho.
+            'warmup' => ['int', 0, 1], 'status' => ['enum', ['done', 'partial', 'skipped']], 'reason' => ['enum', self::REASONS],
+            'plan_reps' => ['int', 0, 500], 'plan_kg' => ['num', 0, 500],
         ],
         'splits' => [
             'session_id' => ['uuid', null, null, true], 'seq' => ['int', 1, 64, true],
@@ -68,6 +74,12 @@ final class Schema
             'date' => ['date', null, null, true], 'meal' => ['enum', ['desayuno', 'comida', 'merienda', 'cena'], null, true],
             'name' => ['str', 120, null, true], 'grams' => ['num', 0, 5000], 'kcal' => ['num', 0, 10000, true],
             'protein_g' => ['num', 0, 1000], 'carbs_g' => ['num', 0, 1000], 'fat_g' => ['num', 0, 1000],
+        ],
+        'marks' => [
+            'exercise' => ['str', 80, null, true], 'metric' => ['enum', ['weight', 'reps', 'time', 'hold', 'distance'], null, true],
+            'date' => ['date', null, null, true], 'role' => ['enum', ['mark', 'goal']],
+            'weight_kg' => ['num', 0, 1000], 'reps' => ['int', 0, 10000], 'seconds' => ['num', 0, 1000000], 'meters' => ['num', 0, 1000000],
+            'note' => ['str', 120], 'due' => ['date'], 'days' => ['int', 1, 7],
         ],
         'audit' => ['action' => ['str', 30], 'result' => ['str', 30], 'ip_hash' => ['str', 32]],
     ];

@@ -65,7 +65,8 @@ export function beep(freq = 880, seconds = 0.6) {
 
 let restEnd = 0;
 let restTick;
-export function startRest(seconds) {
+export function startRest(seconds, ask) {
+  $('rest-ask').replaceChildren(...(ask ? [ask] : []));
   restEnd = Date.now() + seconds * 1000;
   const bar = $('rest');
   const paint = () => {
@@ -89,6 +90,16 @@ export function stopRest() {
   $('rest').hidden = true;
 }
 
+/** Opciones en botones; `onpick` recibe la elegida. */
+export function chips(entries, value, onpick, label) {
+  const box = h('div', { class: 'chips', role: 'group', 'aria-label': label });
+  add(box, entries.map(([id, text]) => h('button', { type: 'button', 'aria-pressed': String(value === id), onclick: (e) => {
+    for (const b of box.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+    onpick(id);
+  } }, text)));
+  return box;
+}
+
 export function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   h('a', { href: url, download: name }).click();
@@ -108,6 +119,7 @@ const ICONS = {
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
   next: 'M9 5l7 7-7 7',
   back: 'M15 5l-7 7 7 7',
+  target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01',
 };
 export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }));
 export const iconButton = (name, label, onclick, cls = '') => h('button', { type: 'button', class: `icon ${cls}`, 'aria-label': label, onclick }, icon(name));

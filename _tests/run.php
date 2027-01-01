@@ -292,6 +292,27 @@ test('Hoja de la versión anterior: amplía columnas sin perder datos', function
     throws(fn () => (new Repo($client, "$tmp/l"))->ensure(), RuntimeException::class);
 });
 
+test('Marcas, objetivos y series saltadas: se validan, se guardan y amplían la hoja anterior', function () use ($keys, $certs, $tmp) {
+    $fake = new FakeSheets();
+    $old = array_slice(Schema::columns('sets'), 0, -5); // cabeceras de la versión 2
+    eq(end($old), 'done_at_utc');
+    $fake->tabs = ['Strength_Sets' => ['id' => 3, 'rows' => [$old], 'cols' => 26]];
+    $c = new Client($fake, "$tmp/m", $certs);
+    $c->login('javi@example.com', $keys['private']);
+    $skipped = a_set(['reps' => 0, 'weight_kg' => 0, 'status' => 'skipped', 'reason' => 'molestia', 'plan_reps' => 8, 'plan_kg' => 80, 'warmup' => 0]);
+    eq(sync_one($c, $skipped)['status'], 'ok');
+    eq($fake->tabs['Strength_Sets']['rows'][0], Schema::columns('sets'));
+    eq(sync_one($c, a_set(['reason' => 'pereza']))['status'], 'rejected');
+    eq(sync_one($c, a_set(['status' => 'casi']))['status'], 'rejected');
+    $base = fn () => ['id' => uuid_from_bytes(random_bytes(16)), 'created_at_utc' => now_iso(), 'updated_at_utc' => now_iso()];
+    $goal = $base() + ['exercise' => 'Nadar crol', 'metric' => 'time', 'role' => 'goal', 'date' => '2027-01-01', 'due' => '2027-04-01', 'days' => 3, 'meters' => 100, 'seconds' => 80.5];
+    eq(sync_one($c, $goal, 'marks')['status'], 'ok');
+    eq(sync_one($c, ['metric' => 'altura'] + $goal, 'marks')['status'], 'rejected');
+    $got = $c->call('GET', 'pull')->data['records'];
+    eq([$got['marks'][0]['seconds'], $got['marks'][0]['days'], $got['sets'][0]['reason'], $got['sets'][0]['plan_kg']], [80.5, 3, 'molestia', 80]);
+    eq(count($c->call('GET', 'export')->data['marks']), 1);
+});
+
 test('Configuración: se rechaza dentro de public_html', function () use ($tmp) {
     mkdir("$tmp/h/public_html/fitness-private", 0700, true);
     file_put_contents("$tmp/h/public_html/fitness-private/config.php", '<?php return [];');

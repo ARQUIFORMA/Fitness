@@ -1,6 +1,7 @@
 import { api, DEMO } from '../api.js';
 import { add, h, field, options, toast, download } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
+import { allSources } from '../science.js';
 
 const EQUIPMENT = { gimnasio: 'Gimnasio completo', casa: 'Casa', pista: 'Pista', piscina: 'Piscina' };
 
@@ -24,7 +25,7 @@ export async function render(root, ctx) {
     if (theme.value === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme.value;
   } }, options([['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']]));
-  const table = h('select', { id: 'table' }, options([['sets', 'Series'], ['sessions', 'Sesiones'], ['runs', 'Actividades'], ['foods', 'Comida'], ['routines', 'Rutinas'], ['splits', 'HYROX'], ['body', 'Peso y medidas']]));
+  const table = h('select', { id: 'table' }, options([['sets', 'Series'], ['sessions', 'Sesiones'], ['runs', 'Actividades'], ['foods', 'Comida'], ['routines', 'Rutinas'], ['splits', 'HYROX'], ['body', 'Peso y medidas'], ['marks', 'Marcas y objetivos']]));
   const confirmText = h('input', { id: 'confirm-delete', placeholder: 'BORRAR', autocomplete: 'off' });
   const sex = h('select', { id: 'sex', value: p.sex ?? '' }, options([['', 'Sin indicar'], ['h', 'Hombre'], ['m', 'Mujer']]));
   const born = h('input', { id: 'born', inputmode: 'numeric', placeholder: 'Año', value: String(p.birth_year ?? '') });
@@ -50,7 +51,7 @@ export async function render(root, ctx) {
   }
 
   async function localData() {
-    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
+    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods', 'marks'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
     return { profile: ctx.user.profile ?? {}, ...Object.fromEntries(tables) };
   }
 
@@ -77,6 +78,7 @@ export async function render(root, ctx) {
       field('Unidad de peso', unit),
       h('button', { class: 'primary', id: 'save-profile' }, 'Guardar perfil')),
     h('section', { class: 'block' }, h('h3', {}, 'Apariencia'), field('Tema', theme)),
+    h('section', { class: 'block' }, h('h3', {}, 'En qué se basan los consejos'), h('button', { type: 'button', id: 'profile-sources', onclick: allSources }, 'Fuentes científicas')),
     DEMO ? h('section', { class: 'block' },
       h('h3', {}, 'Demo'),
       h('p', {}, 'Los datos se guardan solo en este móvil y no pasarán a la app definitiva. Exporta de vez en cuando.'))

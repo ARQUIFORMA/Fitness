@@ -1,0 +1,43 @@
+// Estudios consultados. Solo entran referencias comprobadas; cada resumen está escrito con palabras propias.
+import { h, sheet } from './ui.js';
+
+const PM = 'https://pubmed.ncbi.nlm.nih.gov/';
+const PMC = 'https://pmc.ncbi.nlm.nih.gov/articles/';
+
+export const SOURCES = {
+  acsm2026: ['ACSM, posicionamiento de fuerza, 2026', 'https://acsm.org/resistance-training-guidelines-update/',
+    'Fuerza: cargas cercanas al 80 % del máximo. Músculo: unas 10 series semanales por grupo. Potencia: 30–70 % movido rápido. Cada músculo al menos 2 veces por semana. Llegar al fallo no es imprescindible.'],
+  acsm2009: ['ACSM, posicionamiento, 2009', `${PM}19204579/`, 'Si haces 1 o 2 repeticiones más de las previstas, sube la carga entre un 2 y un 10 %.'],
+  volumen: ['Schoenfeld y col., J Sports Sci, 2017', `${PM}27433992/`, 'Más series semanales por músculo se asocian a más crecimiento.'],
+  cargas: ['Schoenfeld y col., J Strength Cond Res, 2017', `${PM}28834797/`, 'Las cargas altas mejoran más la fuerza máxima; el músculo crece parecido con cargas altas o bajas.'],
+  nsca: ['Zonas de la NSCA (resumen del HPRC)', 'https://hprc-online.org/articles/what-is-a-one-rep-max', 'Fuerza: 4–6 repeticiones al 85 % o más. Músculo: 6–12 al 67–85 %. Resistencia: 12 o más por debajo del 67 %.'],
+  descanso: ['Schoenfeld y col., J Strength Cond Res, 2016', `${PM}26605807/`, 'En hombres entrenados, descansar 3 minutos dio más fuerza y músculo que descansar 1.'],
+  fallo: ['Robinson y col., Sports Medicine, 2024', 'https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/',
+    'Acercarse al fallo favorece el crecimiento muscular; para la fuerza influye mucho menos.'],
+  maximo: ['Mayhew y col., 2008', `${PM}18714230/`, 'Las fórmulas que estiman tu máximo aciertan más con series de menos de 10 repeticiones.'],
+  intervalos: ['Metaanálisis de intervalos, J Sci Med Sport, 2019', `${PM}30733142/`, 'Para el VO2máx rinden más los intervalos de 2 minutos o más, con 15 minutos intensos o más y varias semanas seguidas.'],
+  hiit: ['Milanović y col., Sports Medicine, 2015', 'https://link.springer.com/10.1007/s40279-015-0365-0', 'Rodar y hacer intervalos mejoran el VO2máx; los intervalos, algo más.'],
+  intensidad: ['Stöggl y Sperlich, 2015', `${PMC}PMC4621419/`, 'Los fondistas de élite hacen en torno al 80 % de su volumen a intensidad suave.'],
+  polarizado: ['Oliveira y col., Sports Medicine, 2024', `${PMC}PMC11329428`, 'Mucho suave y poco muy fuerte solo superó a otros repartos en VO2máx, no en todo.'],
+  fuerzaCorrer: ['Metaanálisis en corredores, Sports Medicine, 2024', `${PMC}PMC11258194`, 'La fuerza con cargas altas (80 % o más) mejora las marcas de carrera; combinar métodos, todavía más.'],
+  economia: ['Metaanálisis de economía de carrera, Sports Medicine, 2024', `${PMC}PMC11052887`, 'Cargas altas, saltos o la combinación de ambos hacen que gastes menos energía al correr.'],
+  nadar: ['Scott, Burden y Dekerle, J Hum Kinet, 2023', `${PMC}PMC10875687/`, 'Un 200 y un 400 a tope dan un ritmo crítico de nado repetible, algo optimista frente a pruebas más largas.'],
+  hyrox: ['Brandt y col., Front Physiol, 2025', `${PMC}PMC11994925/`, 'En HYROX se tarda más corriendo que en las estaciones; más VO2máx y más entrenamiento de resistencia van con mejores tiempos.'],
+  proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
+};
+
+const OTHERS = ['Máximo estimado: fórmula de Epley.', 'Ritmos y predicciones de carrera: fórmula de Riegel.', 'Calorías de partida: ecuación de Mifflin-St Jeor.',
+  'Porcentajes por semana, calentamiento y reparto de sesiones: criterio habitual de entrenadores, no salen de un ensayo.'];
+
+function list(ids) {
+  return h('ul', { class: 'list' }, ids.map((id) => {
+    const [cite, url, finding] = SOURCES[id];
+    return h('li', { class: 'row source' }, h('p', {}, finding), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, cite));
+  }));
+}
+
+/** Botón que enseña en qué se basa un consejo. */
+export const why = (ids) => h('button', { type: 'button', class: 'why', onclick: () => sheet('En qué se basa', list(ids)) }, 'Ver estudios');
+
+export const allSources = () => sheet('Fuentes', list(Object.keys(SOURCES)),
+  h('h3', {}, 'Fórmulas y convenciones'), h('ul', {}, OTHERS.map((t) => h('li', {}, t))));

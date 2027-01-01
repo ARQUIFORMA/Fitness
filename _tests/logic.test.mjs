@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import * as P from '../js/plans.js';
+import * as M from '../js/marks.js';
+import * as G from '../js/goals.js';
 import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
 import { createSync } from '../js/sync.js';
 
@@ -205,4 +207,77 @@ test('planes de carrera y HYROX', () => {
   }
   const t = P.stationTargets(5400);
   assert.equal(Math.round(t.runPace * 8 + t.transitions + Object.values(t.stations).reduce((a, b) => a + b, 0)), 5400);
+});
+
+test('tiempos de marcas y series que no cuentan', () => {
+  assert.equal(L.parseMark('1:20,5'), 80.5);
+  assert.equal(L.parseMark('45,3'), 45.3);
+  assert.ok(Number.isNaN(L.parseMark('1:xx')));
+  assert.equal(L.fmtMark(80.5), '1:20,5');
+  assert.equal(L.fmtMark(45.32), '45,32 s');
+  assert.equal(L.fmtMark(3725), '1:02:05');
+  const sets = [{ exercise: 'Press banca', weight_kg: 100, reps: 5 }, { exercise: 'Press banca', weight_kg: 120, reps: 1, warmup: 1 },
+    { exercise: 'Press banca', weight_kg: 0, reps: 0, status: 'skipped' }];
+  assert.equal(L.volume(sets), 500);
+  assert.equal(L.records(sets)['Press banca'].weight, 100);
+});
+
+test('marcas: mejor, cargas y calentamiento', () => {
+  const marks = [{ exercise: 'Sentadilla', metric: 'weight', date: '2026-12-01', weight_kg: 100, reps: 5 },
+    { exercise: 'Sentadilla', metric: 'weight', date: '2026-12-20', weight_kg: 110, reps: 5 },
+    { exercise: 'Sentadilla', metric: 'weight', role: 'goal', date: '2026-12-20', weight_kg: 150, reps: 1 }];
+  const sets = [{ exercise: 'Plancha', reps: 90, weight_kg: 0, done_at_utc: '2026-12-02T10:00:00.000Z' }];
+  const all = M.allEntries(marks, sets);
+  assert.equal(all.length, 3);
+  const squat = M.groups(all).find((g) => g.exercise === 'Sentadilla');
+  assert.equal(M.value(squat.best), 128.3);
+  assert.equal(M.value(squat.first), 116.7);
+  assert.equal(M.groups(all).find((g) => g.exercise === 'Plancha').metric, 'hold');
+  assert.equal(M.loadFor(128.3, 1), 127.5);
+  assert.equal(M.loadFor(128.3, 5), 110);
+  assert.equal(M.loadFor(128.3, 5, 2), 105);
+  assert.deepEqual(M.warmupSets(100, 20, 2.5), [{ kg: 20, reps: 10 }, { kg: 40, reps: 8 }, { kg: 60, reps: 5 }, { kg: 80, reps: 3 }]);
+  assert.deepEqual(M.warmupSets(20, 20, 2.5), []);
+  assert.equal(M.metricFor('Correr'), 'time');
+  assert.equal(M.metricFor('Dominadas'), 'reps');
+});
+
+test('planes por objetivo: fuerza, natación y carrera', () => {
+  const today = '2027-01-01';
+  const lift = { exercise: 'Sentadilla', metric: 'weight', role: 'goal', date: today, weight_kg: 140, reps: 1 };
+  const entries = [{ exercise: 'Sentadilla', metric: 'weight', date: today, weight_kg: 120, reps: 1 }];
+  const plan = G.goalPlan(lift, entries, { today });
+  assert.equal(plan.week, 1);
+  assert.deepEqual(plan.sessions[0].items[0].detail.filter((s) => !s.warmup), [{ kg: 70, reps: 5 }, { kg: 80, reps: 5 }, { kg: 92.5, reps: 5 }]);
+  assert.match(plan.warn, /16 semanas/);
+  assert.equal(G.goalPlan(lift, entries, { today, offset: 3 }).phase, 'Descarga');
+
+  const swim = { exercise: 'Nadar crol', metric: 'time', role: 'goal', date: today, meters: 100, seconds: 75 };
+  const test0 = G.goalPlan(swim, [], { today });
+  assert.equal(test0.sessions[0].type, 'lista');
+  assert.equal(test0.sessions[0].blocks.filter((b) => b.test).length, 2);
+  const times = [200, 400].map((meters, i) => ({ exercise: 'Nadar crol', metric: 'time', date: today, meters, seconds: [180, 380][i] }));
+  assert.equal(G.swimPace(times, 'Nadar crol'), 100);
+  const swimPlan = G.goalPlan(swim, times, { today });
+  assert.ok(swimPlan.sessions.some((s) => s.blocks.some((b) => b.label.includes('1:40'))), 'series a ritmo crítico');
+
+  const run = { exercise: 'Correr', metric: 'time', role: 'goal', date: today, meters: 5000, seconds: 1200 };
+  assert.equal(G.goalPlan(run, [], { today }).sessions[0].type, 'lista');
+  const ref = [{ exercise: 'Correr', metric: 'time', date: today, meters: 5000, seconds: 1500 }];
+  const runPlan = G.goalPlan(run, ref, { today, days: 4 });
+  assert.equal(runPlan.sessions.length, 4);
+  assert.equal(Math.round(runPlan.progress * 100), 80);
+  for (const s of runPlan.sessions.filter((x) => x.type === 'pasos')) assert.ok(s.steps.every((x) => x.seconds > 0 && x.label), s.title);
+  const ten = { ...run, meters: 10000, seconds: 2700 };
+  assert.ok(G.goalPlan(ten, ref, { today }).estimated);
+});
+
+test('bici y remo tienen plan; un tiempo imposible se rechaza', () => {
+  const row = { exercise: 'Remo en ergómetro', metric: 'time', role: 'goal', date: '2027-01-01', meters: 2000, seconds: 450 };
+  const plan = G.goalPlan(row, [], { today: '2027-01-01' });
+  assert.equal(plan.sessions.length, 3);
+  assert.ok(plan.sessions.every((s) => s.type === 'pasos' && s.steps.every((x) => x.seconds > 0)));
+  assert.equal(M.plausibleTime('Nadar crol', 200, 3.06), false);
+  assert.equal(M.plausibleTime('Nadar crol', 200, 186), true);
+  assert.equal(M.plausibleTime('Correr', 5000, 24.3), false);
 });

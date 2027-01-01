@@ -59,7 +59,8 @@ Columnas comunes: `id` (clave, UUID v4) · `user_id` (índice lógico) · `creat
 |---|---|
 | `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s |
 | `Sessions` | kind (gym/hyrox/home), title, started_at_utc, duration_s, rpe, notes |
-| `Strength_Sets` | session_id, exercise, set_index, reps, weight_kg, rpe, rir, rest_s, superset, setup_note, done_at_utc |
+| `Strength_Sets` | session_id, exercise, set_index, reps, weight_kg, rpe, rir, rest_s, superset, setup_note, done_at_utc, warmup, status (done/partial/skipped), reason, plan_reps, plan_kg |
+| `Marks` | exercise, metric, date, role (mark/goal), weight_kg, reps, seconds, meters, note, due, days |
 | `Hyrox_Splits` | session_id, seq, segment, duration_ms |
 | `Body_Metrics` | date, weight_kg, fat_pct, waist_cm, hip_cm, neck_cm, chest_cm, arm_cm, thigh_cm |
 | `Runs` | type, title, started_at_utc, duration_s, distance_m, elevation_m, hr_avg, hr_max, splits, track, via, ref (deduplica importaciones), notes |
@@ -72,6 +73,9 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 ## Qué hace
 
 - **Fuerza:** rutinas propias y programas, generador según tiempo, material y descanso, registro por series con lo anterior a la vista, descanso automático, discos, 1RM, récords y series por músculo.
+- **En directo:** serie hecha, incompleta o saltada con su motivo (molestia, tiempo, no llego…), repeticiones en reserva, calentamiento, superseries, cambiar o saltar un ejercicio y esfuerzo y notas al terminar.
+- **Marcas y objetivos:** máximos y tiempos a mano o desde tus entrenos, qué peso ponerte según busques fuerza, músculo, potencia o resistencia, y plan semanal hacia tu meta (fuerza, repeticiones, aguante, correr, nadar, bici y remo). Las marcas usan tu mejor resultado; los planes se recalculan con él.
+- **En qué se basa:** los consejos enlazan sus estudios (`js/science.js`); lo que es criterio de entrenador se dice como tal.
 - **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas.
 - **En casa y HYROX:** circuitos guiados por voz, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
@@ -104,4 +108,4 @@ Riesgo conocido: en iPhone, la ventana de Google puede no volver a la app instal
 
 ## Pendiente
 
-Foto de la comida con IA, importar FIT, natación y bici con sus datos propios, control de carga (ACWR), modo entrenador de solo lectura y recordatorios.
+Tutoriales con figuras, guía para medir la grasa, análisis de técnica con vídeo, foto de la comida con IA, importar FIT, datos propios de natación y bici (SWOLF, potencia), control de carga (ACWR), modo entrenador de solo lectura y recordatorios.

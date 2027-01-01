@@ -1,6 +1,6 @@
 // Generadores de entrenos y planes (lógica pura, sin DOM).
 import { EXERCISES, MUSCLE_OF, TIMED } from './data.js';
-import { localDate, weekDays } from './logic.js';
+import { localDate, weekDays, working } from './logic.js';
 
 const DAY = 864e5;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -20,7 +20,7 @@ const MAJOR = ['cuadriceps', 'pecho', 'espalda', 'femoral', 'hombro', 'gluteo', 
 export function freshMuscles(history, now = Date.now()) {
   const count = {};
   const tired = new Set();
-  for (const s of history) {
+  for (const s of working(history)) {
     const age = now - Date.parse(s.done_at_utc);
     const m = MUSCLE_OF[s.exercise];
     if (!m || age > 7 * DAY) continue;

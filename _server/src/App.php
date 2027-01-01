@@ -5,7 +5,7 @@ final class App
 {
     public const MAX_BODY = 262144;
     public const CONSENT_VERSION = '2';
-    private const DATA_TABLES = ['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods'];
+    private const DATA_TABLES = ['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods', 'marks'];
     private const PROFILE = [
         'goal', 'days_week', 'session_min', 'equipment', 'injuries', 'unit',
         'sex', 'birth_year', 'height_cm', 'activity', 'hyrox_date', 'hyrox_goal_s', 'run_distance', 'run_date', 'run_ref_m', 'run_ref_s',

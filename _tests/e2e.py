@@ -71,13 +71,13 @@ def tab(page, name):
 def mark_set(page, exercise, weight, reps):
     """Rellena la primera serie sin marcar del ejercicio y la marca."""
     block = page.locator(f"section[data-exercise='{exercise}']")
-    if not block.locator(".set:not(.done):not(.titles)").count():
+    if not block.locator(".set:not(.done):not(.titles):not(.skipped)").count():
         block.get_by_text("Añadir serie").click()
-    line = block.locator(".set:not(.done):not(.titles)").first
+    line = block.locator(".set:not(.done):not(.titles):not(.skipped)").first
     done = block.locator(".set.done").count()
     line.locator("input.kg").fill(weight)
     line.locator("input.reps").fill(reps)
-    line.locator("button").click()
+    line.locator("button.tick").click()
     expect(block.locator(".set.done")).to_have_count(done + 1)
 
 
@@ -177,15 +177,26 @@ try:
         expect(block.locator(".set:not(.titles) small").first).to_have_text("80 × 8")
         mark_set(page, "Sentadilla", "90", "5")
         page.click("#finish")
+        expect(page.locator("#sheet")).to_contain_text("Quedan 2 series sin hacer")
+        page.click("#sheet >> text=Sin tiempo")
         expect(page.locator("#sheet")).to_contain_text("récord nuevo")
+        expect(page.locator("#skipped")).to_have_text("Sin hacer: 2 (sin tiempo).")
+        page.click("#sheet [aria-label='Esfuerzo de la sesión'] >> text=7")
+        page.fill("#session-notes", "Rodilla cargada"); page.locator("#session-notes").blur()
         shot(page, "03-resumen")
         page.click("#sheet [aria-label=Cerrar]")
-        step("repetir rutina: se ve lo anterior y se detecta el récord")
+        synced(page)
+        assert sorted(r.get("status") for r in rows("Strength_Sets")) == ["done"] * 4 + ["skipped"] * 2, rows("Strength_Sets")
+        assert any(r.get("rpe") == 7 and r.get("notes") == "Rodilla cargada" for r in rows("Sessions")), rows("Sessions")
+        step("repetir rutina: lo anterior, récord, y lo no hecho queda apuntado con su motivo")
 
         nav(page, "progress")
         expect(page.locator("#history li")).to_have_count(2)
-        tab(page, "exercises")
-        expect(page.locator("main")).to_contain_text("máximo (kg)")
+        tab(page, "marks")
+        page.locator("#marks .row-hit", has_text="Sentadilla").click()
+        expect(page.locator("main")).to_contain_text("1RM estimado")
+        expect(page.locator("#prescription")).to_contain_text("3 × 5 con")
+        nav(page, "progress")
         tab(page, "muscles")
         expect(page.locator("#muscles")).to_contain_text("Cuádriceps 4")
         tab(page, "history")
@@ -351,8 +362,103 @@ try:
         with page.expect_download() as d:
             page.click("#export-json")
         export = json.loads(pathlib.Path(d.value.path()).read_text())
-        assert len(export["sets"]) == 4 and len(export["runs"]) == 4 and len(export["foods"]) == 3 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
+        assert len(export["sets"]) == 6 and len(export["runs"]) == 4 and len(export["foods"]) == 3 and export["profile"]["goal"] == "hyrox", {k: len(v) for k, v in export.items()}
         step("perfil guardado y exportación JSON completa")
+
+        nav(page, "home")
+        page.click("#free")
+        add_exercise(page, "Press banca")
+        block = page.locator("section[data-exercise='Press banca']")
+        mark_set(page, "Press banca", "60", "8")
+        page.click("#rest-ask >> text=2")
+        block.locator("button[aria-label='Opciones de la serie 2 de Press banca']").click()
+        page.click("#sheet >> text=Molestia")
+        expect(block.locator(".set.skipped")).to_contain_text("No hecha: molestia")
+        block.locator("[aria-label='Opciones de Press banca']").click()
+        shot(page, "17-opciones")
+        page.click("#swap-exercise")
+        page.click("#sheet >> text=Material ocupado")
+        page.fill("#search", "Flexiones")
+        page.locator("#sheet .row-hit", has_text="Flexiones").first.click()
+        expect(block.locator(".set.skipped")).to_have_count(2)
+        push = page.locator("section[data-exercise='Flexiones']")
+        expect(push.locator(".set:not(.titles)")).to_have_count(1)
+        mark_set(page, "Flexiones", "", "12")
+        synced(page)
+        bench = [r for r in rows("Strength_Sets") if r["exercise"] == "Press banca"]
+        assert sorted((r["status"], r.get("reason", ""), r.get("rir", "")) for r in bench) == [("done", "", 2), ("skipped", "material", ""), ("skipped", "molestia", "")], bench
+        push.get_by_text("Añadir serie").click()
+        expect(push.locator(".set:not(.titles)")).to_have_count(2)
+        push.locator("input.reps").last.fill("6")
+        push.locator("button.tick").last.click()
+        expect(push.locator(".set.done")).to_have_count(2)
+        expect(page.locator("#rest-ask")).to_contain_text("repeticiones más podías")  # la añadida a mano no tiene objetivo
+        shot(page, "18-en-directo")
+        synced(page)
+        assert sorted((r["set_index"], r["reps"]) for r in rows("Strength_Sets") if r["exercise"] == "Flexiones") == [(1, 12), (2, 6)]
+        page.click("#finish")
+        page.click("#sheet [aria-label=Cerrar]")
+        step("en directo: esfuerzo, serie saltada con motivo, cambio de ejercicio y serie añadida")
+
+        nav(page, "progress")
+        tab(page, "marks")
+        page.click("#new-mark")
+        page.fill("#mark-exercise", "Press militar")
+        page.fill("#mark-weight", "50"); page.fill("#mark-reps", "5")
+        page.click("#save-mark")
+        expect(page.locator("#prescription")).to_contain_text("3 × 5 con 47,5 kg")
+        page.click("#prescription >> text=Músculo")
+        expect(page.locator("#prescription")).to_contain_text("4 × 10")
+        page.click("#prescription >> text=Ver estudios")
+        expect(page.locator("#sheet a")).to_have_count(3)
+        page.click("#sheet [aria-label=Cerrar]")
+        page.click("#set-goal")
+        page.fill("#mark-weight", "70"); page.fill("#mark-reps", "1")
+        page.click("#save-mark")
+        expect(page.locator("#plan-week li")).to_have_count(2)
+        shot(page, "19-marca", full=True)
+        page.click("#train-now")
+        military = page.locator("section[data-exercise='Press militar']")
+        expect(military.locator(".set:not(.titles)")).to_have_count(7)
+        line = military.locator(".set:not(.titles)").nth(3)  # la primera serie tras los tres calentamientos
+        line.locator("input.reps").fill("6")
+        line.locator("button.tick").click()
+        page.click("#rest-ask >> text=No llego")
+        shot(page, "18b-incompleta")
+        synced(page)
+        partial = [r for r in rows("Strength_Sets") if r["status"] == "partial" and r["exercise"] == "Press militar"]
+        assert len(partial) == 1 and (partial[0]["reason"], partial[0]["reps"], partial[0]["plan_reps"], partial[0]["plan_kg"]) == ("peso", 6, 10, 40), partial
+        page.click("text=Descartar")
+        step("marca a mano: cargas según lo que buscas, fuentes, objetivo, entrenar y serie incompleta con motivo")
+
+        nav(page, "home")
+        page.click("#home-goal")
+        page.fill("#mark-exercise", "Nadar crol"); page.locator("#mark-exercise").blur()
+        page.fill("#mark-meters", "100"); page.fill("#mark-time", "1:20")
+        page.fill("#mark-date", (TODAY + datetime.timedelta(days=90)).isoformat())
+        page.click("#save-mark")
+        page.locator("#plan-week .row-hit", has_text="Test de nado").click()
+        expect(page.locator("section[data-block='0']")).to_contain_text("300 m")
+        page.locator("input.test").nth(0).fill("6:40")
+        page.locator("input.test").nth(1).fill("3:06")
+        for i in (0, 1, 2, 3, 4):
+            page.locator(f"section[data-block='{i}'] [role=group] >> text=Hecho").first.click()
+        page.locator("section[data-block='4'] >> text=A medias").click()
+        page.fill("section[data-block='4'] input[inputmode=numeric]", "50")
+        page.click("section[data-block='4'] >> text=Sin tiempo")
+        page.fill("#total-time", "35")
+        shot(page, "20-sesion-nado", full=True)
+        page.click("#save-checklist")
+        expect(page.locator("#toast")).to_contain_text("marcas guardadas")
+        synced(page)
+        swim = next(r for r in rows("Runs") if r["type"] == "swim")
+        assert swim["distance_m"] == 1150 and swim["duration_s"] == 2100 and "sin tiempo" in swim["notes"], swim
+        assert sorted(r["meters"] for r in rows("Marks") if r["role"] == "mark" and r["exercise"] == "Nadar crol") == [200, 400]
+        page.locator("#home-goals .row-hit", has_text="Nadar").click()
+        expect(page.locator("#plan-week")).to_contain_text("Ritmo crítico a crol")
+        shot(page, "21-objetivo-nado", full=True)
+        step("objetivo de natación: test en directo, marcas guardadas y plan con tus ritmos")
+        page.click("#me")
         page.select_option("#theme", "dark")
         for name, view in (("14-hoy-oscuro", "home"), ("15-entrenar-oscuro", "train"), ("16-progreso-oscuro", "progress")):
             nav(page, view)
@@ -377,7 +483,7 @@ try:
         page.fill("#confirm-delete", "BORRAR")
         page.click("text=Borrar definitivamente")
         expect(page.locator("#gbtn")).to_be_visible()
-        assert not any(rows(t) for t in ("Strength_Sets", "Body_Metrics", "Runs", "Routines", "Nutrition_Logs"))
+        assert not any(rows(t) for t in ("Strength_Sets", "Body_Metrics", "Runs", "Routines", "Nutrition_Logs", "Marks"))
         assert len(rows("Users_Meta")) == 1
         step("borrado de cuenta elimina sus filas y conserva las del otro")
 

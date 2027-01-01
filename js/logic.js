@@ -36,6 +36,20 @@ export function parseTime(text) {
   return parts.reduce((acc, p) => acc * 60 + p, 0);
 }
 
+/** Tiempo de una marca: "1:20,5" o "45,3" (sin dos puntos son segundos). */
+export function parseMark(text) {
+  const parts = String(text ?? '').trim().split(':').map(parseNum);
+  if (parts.length > 3 || parts.some((p) => !(p >= 0))) return NaN;
+  return parts.reduce((acc, p) => acc * 60 + p, 0);
+}
+export function fmtMark(s) {
+  const total = Math.round(s * 100) / 100;
+  if (total < 60) return `${String(total).replace('.', ',')} s`;
+  if (total >= 3600) return fmtTime(total * 1000);
+  const m = Math.floor(total / 60), rest = Math.round((total - m * 60) * 100) / 100;
+  return `${m}:${rest < 10 ? '0' : ''}${String(rest).replace('.', ',')}`;
+}
+
 /** 1RM estimado (Epley). Por encima de 12 reps efectivas no es fiable. */
 export function e1rm(weight, reps, rir = 0) {
   const r = reps + (Number.isFinite(rir) ? rir : 0);
@@ -56,6 +70,12 @@ export function platesPerSide(total, bar, plates) {
   return { plates: out, missing: round(side * 2) };
 }
 
+/** Motivos para no hacer algo (o hacer menos de lo previsto). */
+export const REASONS = { molestia: 'Molestia', tiempo: 'Sin tiempo', peso: 'No llego', cansancio: 'Cansancio', material: 'Material ocupado', otro: 'Otro' };
+
+/** Series que cuentan: ni calentamientos ni saltadas. */
+export const working = (sets) => sets.filter((s) => !s.warmup && s.status !== 'skipped');
+
 /** Doble progresión sobre la última sesión del ejercicio (en la unidad que se pase). */
 export function suggestNext(last, step) {
   if (!last.length) return null;
@@ -64,7 +84,7 @@ export function suggestNext(last, step) {
   const best = Math.max(...top.map((s) => s.reps));
   const worst = Math.min(...top.map((s) => s.reps));
   const [min, max] = best <= 5 ? [3, 5] : best <= 10 ? [6, 10] : [10, 15];
-  const hard = top.some((s) => s.rpe >= 9.5);
+  const hard = top.some((s) => s.rpe >= 9.5) || (worst < max && top.some((s) => s.rir === 0));
   if (hard) return { weight, reps: Math.max(1, worst), why: 'RPE muy alto: repite antes de subir' };
   if (worst >= max) return { weight: round(weight + step), reps: min, why: `Llegaste a ${max} reps: sube peso` };
   if (worst < min) return { weight: Math.max(0, round(weight - step)), reps: min, why: `Caída por debajo de ${min} reps: baja un poco` };
@@ -169,12 +189,12 @@ export function weekDays(today = localDate()) {
   const monday = d - ((new Date(y, m - 1, d).getDay() + 6) % 7);
   return Array.from({ length: 7 }, (_, i) => localDate(new Date(y, m - 1, monday + i, 12)));
 }
-export const volume = (sets) => sets.reduce((s, x) => s + x.weight_kg * x.reps, 0);
+export const volume = (sets) => working(sets).reduce((s, x) => s + x.weight_kg * x.reps, 0);
 
 /** Mejores marcas por ejercicio. */
 export function records(sets) {
   const out = {};
-  for (const s of sets) {
+  for (const s of working(sets)) {
     const r = (out[s.exercise] ??= { e1rm: 0, weight: 0, reps: 0 });
     r.e1rm = Math.max(r.e1rm, e1rm(s.weight_kg, s.reps, s.rir) ?? 0);
     r.weight = Math.max(r.weight, s.weight_kg);

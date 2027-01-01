@@ -4,6 +4,7 @@ import { trackStats, haversine, parseNum, parseTime, fmtTime, localDate } from '
 import { runPlan, RUN_GOALS } from '../plans.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
+import { markForm } from './mark.js';
 
 const TYPES = { run: 'Carrera', treadmill: 'Cinta', walk: 'Caminata', bike: 'Bici', swim: 'Natación', other: 'Otro' };
 const GOALS = { '5k': '5 km', '10k': '10 km', '21k': 'Media maratón', '42k': 'Maratón' };
@@ -171,6 +172,7 @@ export function detail(ctx, run) {
     h('div', { class: 'stats' }, stat(km(run.distance_m), 'km'), stat(fmtTime(run.duration_s * 1000), 'tiempo'), stat(pace(run.distance_m, run.duration_s), 'ritmo /km'),
       run.elevation_m > 0 && stat(num(run.elevation_m), 'm de desnivel'), run.hr_avg && stat(String(run.hr_avg), `pulso medio (máx. ${run.hr_max})`)),
     splits.length > 0 && h('table', {}, h('tr', {}, h('th', {}, 'Km'), h('th', {}, 'Tiempo')), splits.map((s, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, fmtTime(Number(s) * 1000))))),
+    run.notes && h('p', { class: 'muted' }, run.notes),
     h('div', { class: 'buttons' },
       h('button', { onclick: () => share(summary) }, 'Compartir'),
       h('button', { class: 'danger', onclick: async () => { if (confirm('¿Borrar esta actividad?')) { await ctx.remove(run.id); closeSheet(); ctx.render(); } } }, 'Borrar')));
@@ -227,8 +229,10 @@ function planForm(root, ctx) {
     h('h3', {}, 'Plan para tu próxima carrera'),
     field('Distancia objetivo', goal), field('Fecha', date),
     h('div', { class: 'grid' }, field('Una marca reciente', refM), field('En cuánto (mm:ss)', refS)),
-    h('button', { class: 'primary k-run', id: 'make-run-plan' }, 'Crear plan')));
+    h('button', { class: 'primary k-run', id: 'make-run-plan' }, 'Crear plan')),
+    goalLink(ctx));
 }
+const goalLink = (ctx) => h('button', { type: 'button', class: 'wide', id: 'speed-goal', onclick: () => markForm(ctx, { exercise: 'Correr', metric: 'time', meters: 5000 }, true) }, 'Objetivo de velocidad o resistencia');
 
 function plan(root, ctx) {
   const p = ctx.user.profile ?? {};
@@ -242,7 +246,8 @@ function plan(root, ctx) {
       h('table', {}, [['Rodaje suave', paces.suave], ['Tirada larga', paces.larga], ['Umbral', paces.umbral], ['Series', paces.series]].map(([label, s]) => h('tr', {}, h('td', {}, label), h('td', {}, `${min(s)} /km`))))),
     heading(`Esta semana: ${weeks[0].phase.toLowerCase()}`), list(weeks[0]),
     weeks.length > 1 && h('details', {}, h('summary', {}, 'Semanas siguientes'), weeks.slice(1).map((w) => h('details', {}, h('summary', {}, `Semana ${w.n}, ${w.phase.toLowerCase()}`), list(w)))),
-    h('button', { class: 'wide', onclick: async () => { try { await saveProfile(ctx, { run_date: '' }); ctx.render(); } catch (err) { toast(err.message); } } }, 'Cambiar de objetivo'));
+    h('button', { class: 'wide', onclick: async () => { try { await saveProfile(ctx, { run_date: '' }); ctx.render(); } catch (err) { toast(err.message); } } }, 'Cambiar de carrera'),
+    goalLink(ctx));
 }
 
 async function log(root, ctx) {
