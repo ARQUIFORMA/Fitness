@@ -15,6 +15,7 @@ import { GUIDES } from '../js/guides.js';
 import * as A from '../js/adapt.js';
 import * as S from '../js/assess.js';
 import * as Y from '../js/plyo.js';
+import { parseBackup, restoreBackup } from '../js/backup.js';
 
 test('números, 1RM y discos', () => {
   assert.equal(L.parseNum('82,5'), 82.5);
@@ -550,4 +551,23 @@ test('lo saltado se recupera en un día libre de la misma semana', () => {
   assert.match(ics, /DTSTART:20270106T193000\r\n/);
   assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\n/);
   assert.match(ics, /BEGIN:VALARM/);
+});
+
+test('copia de seguridad: se valida al leerla y no pisa lo más nuevo', async () => {
+  for (const bad of ['no es json', '[]', '{}', '{"profile":{}}']) assert.throws(() => parseBackup(bad), /no es una copia/);
+  const set = { id: 'a', exercise: 'Sentadilla', done_at_utc: '2027-01-01T10:00:00.000Z', updated_at_utc: '2027-01-01T10:00:00.000Z' };
+  const { profile, records, bad } = parseBackup(JSON.stringify({
+    profile: { injuries: 'Rodilla', days_week: 4, admin: true, unit: '', goal: { x: 1 } },
+    sets: [set, { id: 'b', exercise: 'Sin fecha' }, null], body: [{ date: '2027-01-01', weight_kg: 88 }], otra: [{ id: 'z' }],
+  }));
+  assert.deepEqual(profile, { injuries: 'Rodilla', days_week: 4 });
+  assert.equal(records.length, 1);
+  assert.equal(bad, 3);
+  const saved = new Map();
+  const store = { get: async (id) => saved.get(id), put: async (r) => saved.set(r.id, r) };
+  assert.equal(await restoreBackup(store, records), 1);
+  assert.equal(saved.get('a').status, 'synced');
+  saved.set('a', { ...saved.get('a'), data: { ...set, reps: 9, updated_at_utc: '2027-02-01T10:00:00.000Z' } });
+  assert.equal(await restoreBackup(store, records), 0);
+  assert.equal(saved.get('a').data.reps, 9);
 });

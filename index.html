@@ -13,16 +13,18 @@
   <script src="js/theme.js"></script>
 </head>
 <body>
-  <header><h1 id="title">Fitness</h1><span id="sync" role="status"></span><button type="button" id="me" class="icon" aria-label="Perfil" hidden></button></header>
+  <header><h1 id="title">Fitness</h1><span id="sync" role="status"></span><button type="button" id="mute" class="icon" data-sound hidden></button><button type="button" id="me" class="icon" aria-label="Perfil" hidden></button></header>
   <main id="main"></main>
   <div id="rest" hidden>
-    <strong id="rest-time"></strong>
+    <p><span>Descanso</span> <strong id="rest-time"></strong></p>
     <button type="button" id="rest-add">+30 s</button>
     <button type="button" id="rest-skip">Saltar</button>
+    <button type="button" id="rest-mute" class="icon" data-sound></button>
     <div id="rest-ask"></div>
   </div>
   <div id="sheet" hidden></div>
   <div id="toast" role="alert" hidden></div>
+  <div id="flash" aria-hidden="true" hidden><strong></strong><span></span></div>
   <nav id="nav" aria-label="Secciones" hidden></nav>
   <script type="module" src="js/main.js"></script>
 </body>

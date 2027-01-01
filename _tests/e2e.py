@@ -663,6 +663,121 @@ try:
         expect(bad.locator("#toast")).to_contain_text("no está invitada")
         step("cuenta no invitada rechazada")
 
+        # Silencio y destellos: con música puesta no suena nada y el aviso se ve.
+        ctx.add_init_script("""window.__sonidos = 0;
+const Audio_ = window.AudioContext; window.AudioContext = class extends Audio_ { constructor() { super(); window.__sonidos++; } };
+const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = (u) => { window.__sonidos++; decir(u); };""")
+        page.reload()
+        expect(page.locator("#mute")).to_have_attribute("aria-label", "Silenciar la app")
+        page.click("#mute")
+        expect(page.locator("#mute")).to_have_attribute("aria-label", "Activar el sonido")
+        expect(page.locator("#flash strong")).to_have_text("En silencio")
+        assert page.evaluate("document.querySelector('#flash').getAnimations().length") == 1
+        page.click("#flash")
+        expect(page.locator("#flash")).to_be_hidden()
+        page.reload()
+        expect(page.locator("#mute")).to_have_attribute("aria-label", "Activar el sonido")
+        page.evaluate("window.__sonidos = 0")
+        nav(page, "train"); tab(page, "home")
+        page.locator("#circuits .row-hit").first.click()
+        page.click("#start-circuit")
+        page.click("#play")
+        expect(page.locator("#flash[data-kind=rest]")).to_contain_text("Prepárate")
+        shot(page, "30-aviso-preparate")
+        page.click("#flash")
+        page.click("#skip")
+        expect(page.locator("#flash[data-kind=go]")).to_be_visible()
+        shot(page, "31-aviso-trabajo")
+        page.click("#flash"); page.click("#stop")
+        nav(page, "home"); page.click("#free")
+        add_exercise(page, "Sentadilla")
+        page.clock.install()  # para no esperar el descanso entero
+        mark_set(page, "Sentadilla", "60", "8")
+        expect(page.locator("#rest-mute")).to_have_attribute("aria-label", "Activar el sonido")
+        shot(page, "32-descanso-silencio")
+        for _ in range(600):
+            page.clock.run_for(500)
+            if page.locator("#flash").is_visible():
+                break
+        expect(page.locator("#flash[data-kind=go]")).to_contain_text("Descanso terminado")
+        shot(page, "32b-descanso-terminado")
+        assert page.evaluate("window.__sonidos") == 0, "ha sonado estando en silencio"
+        page.clock.run_for(3000)
+        expect(page.locator("#flash")).to_be_hidden()
+        page.click("#mute")
+        expect(page.locator("#mute")).to_have_attribute("aria-label", "Silenciar la app")
+        assert page.evaluate("window.__sonidos") > 0
+        page.click("text=Descartar")
+        step("silencio: ni pitidos ni voz, destellos por color en la sesión guiada y al acabar el descanso")
+
+        # Modo demo, como en GitHub Pages: copia desde «Safari» y restaurada en la app instalada.
+        web = "https://arquiforma.github.io/Fitness/"
+        kinds = {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".webmanifest": "application/manifest+json", ".png": "image/png"}
+
+        def local(route):
+            file = ROOT / (route.request.url.removeprefix(web).split("?")[0] or "index.html")
+            if not file.is_file():
+                return route.fulfill(status=404, body="")
+            route.fulfill(body=file.read_bytes(), content_type=kinds.get(file.suffix, "application/octet-stream"))
+
+        def demo(script="", **extra):
+            c = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, service_workers="block", accept_downloads=True, **extra)
+            c.route(web + "**", local)
+            c.add_init_script(script)
+            p = c.new_page()
+            p.errors = []
+            p.on("pageerror", lambda e: p.errors.append(str(e)))
+            p.on("console", lambda m: m.type == "error" and p.errors.append(m.text))
+            p.on("dialog", lambda d: d.accept())
+            p.goto(web)
+            return c, p
+
+        safari_ctx, safari = demo(reduced_motion="reduce")
+        safari.click("#install-how")
+        expect(safari.locator("#sheet")).to_contain_text("Añadir a pantalla de inicio")
+        shot(safari, "33-instalar")
+        safari.click("#sheet [aria-label=Cerrar]")
+        safari.click("#free")
+        add_exercise(safari, "Sentadilla")
+        mark_set(safari, "Sentadilla", "70", "8")
+        safari.click("#rest-skip")
+        safari.click("#me")
+        safari.fill("#injuries", "Rodilla derecha")
+        safari.click("#save-profile")
+        safari.click("#test-alert")
+        expect(safari.locator("#flash")).to_contain_text("Así te aviso")
+        assert safari.evaluate("document.querySelector('#flash').getAnimations().length") == 0  # movimiento reducido: color fijo
+        safari.click("#flash")
+        shot(safari, "34-avisos", full=True)
+        with safari.expect_download() as saved:
+            safari.click("#export-json")
+        copy = saved.value.path()
+        nav(safari, "home")
+        safari.click("#install-no")
+        safari.reload()
+        expect(safari.locator("#start-today")).to_be_visible()
+        expect(safari.locator("#install-card")).to_have_count(0)
+
+        app_ctx, app = demo("Object.defineProperty(navigator, 'standalone', { value: true });")
+        expect(app.locator("#restore-card")).to_be_visible()
+        expect(app.locator("#install-card")).to_have_count(0)
+        shot(app, "35-app-vacia")
+        app.set_input_files("#restore-file", files={"name": "otra.json", "mimeType": "application/json", "buffer": b"{}"})
+        expect(app.locator("#toast")).to_contain_text("no es una copia")
+        app.set_input_files("#restore-file", copy)
+        expect(app.locator("#toast")).to_contain_text("Copia restaurada: 2 registros")
+        expect(app.locator("#restore-card")).to_have_count(0)
+        app.reload()
+        nav(app, "progress")
+        expect(app.locator("#history")).to_be_visible()
+        app.click("#me")
+        expect(app.locator("#injuries")).to_have_value("Rodilla derecha")
+        app.set_input_files("#restore-file", copy)
+        expect(app.locator("#toast")).to_contain_text("Ya tenías todo")
+        for p in (safari, app):
+            assert not p.errors, p.errors
+        step("instalar como app: guía, copia de datos y restauración sin duplicar")
+
         page.click("#me")
         page.click("text=Borrar mi cuenta")
         page.fill("#confirm-delete", "BORRAR")

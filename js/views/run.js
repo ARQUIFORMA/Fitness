@@ -1,5 +1,5 @@
 // Correr: grabar con GPS, apuntar, importar GPX/TCX, plan con voz y actividades.
-import { add, h, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat, icon, speak, unlockAudio, keepAwake, share, shortDate, num, svg } from '../ui.js';
+import { add, h, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat, icon, speak, unlockAudio, keepAwake, flash, share, shortDate, num, svg } from '../ui.js';
 import { trackStats, gpsAccept, parseNum, parseTime, fmtTime, localDate } from '../logic.js';
 import { runPlan, RUN_GOALS } from '../plans.js';
 import { launch } from './workout.js';
@@ -32,6 +32,7 @@ function watch(ctx) {
     if (splits.length > live.announced) {
       live.announced = splits.length;
       const s = Number(splits.at(-1));
+      flash('info', `Km ${splits.length}`, `Último kilómetro en ${fmtTime(s * 1000)}`);
       speak(`Kilómetro ${splits.length}. ${Math.floor(s / 60)} minutos ${s % 60} segundos`);
     }
     if (live.points.length % 5 === 0) store(ctx);

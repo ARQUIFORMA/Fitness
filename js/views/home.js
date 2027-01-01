@@ -12,6 +12,7 @@ import { latestTest, parseScreen, retestDue } from '../assess.js';
 import { currentLimits, parseLimits, painLevel } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
+import { installCard } from './install.js';
 import { explainCalories } from './food.js';
 
 /** Próxima sesión: la de tu plan para hoy (o descanso) o, sin plan, un entreno según lo descansado. */
@@ -86,8 +87,10 @@ export async function render(root, ctx) {
   const kcal = eaten.reduce((s, f) => s + f.kcal, 0);
   const action = (kind, ico, label, onclick, id) => h('button', { type: 'button', class: kind, id, onclick }, icon(ico), h('span', {}, label));
 
+  const blank = [sessions, runs, sets, foods, body, marks, checks].every((t) => !t.length);
   add(root, 
     h('p', { class: 'muted' }, new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })),
+    installCard(ctx, blank),
     ask && h('section', { class: 'block tagged k-hyrox' }, h('h3', {}, ask[0]), h('p', { class: 'muted' }, ask[1]),
       h('button', { class: 'primary k-hyrox', id: 'start-test', onclick: () => ctx.go('assess', { start: true }) }, ask[2])),
     morning && h('section', { class: 'block' }, morning),

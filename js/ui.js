@@ -45,17 +45,65 @@ export function toast(message) {
   toastTimer = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
+// ---------- Avisos: sonido y destellos de color (se eligen en cada móvil) ----------
+export const alertOn = (name) => localStorage.getItem(`fitness.${name}`) !== 'off'; // 'sound' o 'flash'
+
+/** Pinta los botones de silencio (cabecera y barra de descanso). */
+export function paintSound() {
+  const on = alertOn('sound');
+  for (const b of document.querySelectorAll('[data-sound]')) {
+    b.replaceChildren(icon(on ? 'sound' : 'muted'));
+    b.setAttribute('aria-label', on ? 'Silenciar la app' : 'Activar el sonido');
+  }
+  const box = $('sound-on'); // la casilla de Perfil, si está a la vista
+  if (box) box.checked = on;
+}
+
+export function setAlert(name, on) {
+  localStorage.setItem(`fitness.${name}`, on ? 'on' : 'off');
+  if (name !== 'sound') return;
+  paintSound();
+  if (on) { unlockAudio(); speak('Sonido activado'); return; } // el toque deja el audio permitido en iPhone
+  audio?.suspend();
+  window.speechSynthesis?.cancel();
+  if (alertOn('flash')) flash('go', 'En silencio', 'Así te avisaré: con colores en la pantalla');
+  else toast('En silencio. Los destellos están apagados en Perfil');
+}
+
+let flashTimer, flashing;
+/** Aviso a pantalla completa: un color por momento y texto grande. Un toque lo quita. */
+export function flash(kind, title, detail = '') {
+  if (!alertOn('flash')) return;
+  const el = $('flash');
+  el.dataset.kind = kind;
+  el.firstElementChild.textContent = title;
+  el.lastElementChild.textContent = detail;
+  el.hidden = false;
+  el.onclick = () => { el.hidden = true; };
+  // Menos de 2 destellos por segundo: por debajo del límite de 3 que se considera seguro (epilepsia).
+  const times = kind === 'count' ? 1 : 3, ms = 600;
+  clearTimeout(flashTimer);
+  flashing?.cancel();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    flashing = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.65 }, { opacity: 0.1, offset: 0.75 }, { opacity: 0.1 }], { duration: ms, iterations: times });
+  }
+  flashTimer = setTimeout(() => { el.hidden = true; }, times * ms);
+}
+
 let audio;
 /** Debe llamarse desde un toque del usuario para que iOS permita el pitido. */
 export function unlockAudio() {
+  if (!alertOn('sound')) return; // en silencio no se toca el audio: la música sigue igual
   const Ctx = window.AudioContext ?? /** @type {any} */ (window).webkitAudioContext;
+  const session = /** @type {any} */ (navigator).audioSession;
+  if (session) session.type = 'ambient'; // el pitido se mezcla con la música en vez de cortarla
   audio ??= Ctx ? new Ctx() : null;
   audio?.resume();
 }
 
 export function beep(freq = 880, seconds = 0.6) {
   navigator.vibrate?.([300, 100, 300]); // iOS no permite vibrar desde la web
-  if (!audio) return;
+  if (!audio || !alertOn('sound')) return;
   const osc = audio.createOscillator();
   osc.connect(audio.destination);
   osc.frequency.value = freq;
@@ -65,16 +113,19 @@ export function beep(freq = 880, seconds = 0.6) {
 
 let restEnd = 0;
 let restTick;
+let restAwake = null;
 export function startRest(seconds, ask) {
   $('rest-ask').replaceChildren(...(ask ? [ask] : []));
   restEnd = Date.now() + seconds * 1000;
+  restAwake ??= keepAwake(); // con la pantalla apagada no se vería el aviso
   const bar = $('rest');
   const paint = () => {
     const left = Math.ceil((restEnd - Date.now()) / 1000);
-    $('rest-time').textContent = `Descanso ${Math.max(0, Math.floor(left / 60))}:${String(Math.max(0, left % 60)).padStart(2, '0')}`;
+    $('rest-time').textContent = `${Math.max(0, Math.floor(left / 60))}:${String(Math.max(0, left % 60)).padStart(2, '0')}`;
     if (left <= 0) {
       stopRest();
       beep();
+      flash('go', 'Descanso terminado', 'A por la siguiente serie');
       toast('Descanso terminado');
     }
   };
@@ -87,6 +138,8 @@ export function startRest(seconds, ask) {
 }
 export function stopRest() {
   clearInterval(restTick);
+  restAwake?.();
+  restAwake = null;
   $('rest').hidden = true;
 }
 
@@ -120,6 +173,8 @@ const ICONS = {
   next: 'M9 5l7 7-7 7',
   back: 'M15 5l-7 7 7 7',
   book: 'M12 6c-2-1.5-5-2-8-1v14c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1zm0 0v14',
+  sound: 'M4 9v6h4l5 4V5L8 9H4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11',
+  muted: 'M4 9v6h4l5 4V5L8 9H4zM16.500 9.500l5 5M21.500 9.500l-5 5',
   target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01',
 };
 export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }));
@@ -206,7 +261,7 @@ export function barChart(items, label) {
 }
 
 export function speak(text) {
-  if (!('speechSynthesis' in window)) return;
+  if (!('speechSynthesis' in window) || !alertOn('sound')) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'es-ES';
   speechSynthesis.cancel();
@@ -217,7 +272,10 @@ export function speak(text) {
 export function keepAwake() {
   let lock = null, on = true;
   const ask = async () => {
-    try { if (on && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso o sin batería */ }
+    try {
+      if (on && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen');
+      if (!on) lock?.release(); // se soltó mientras se pedía
+    } catch { /* sin permiso o sin batería */ }
   };
   document.addEventListener('visibilitychange', ask);
   ask();

@@ -1,7 +1,7 @@
 import { api, DEMO } from './api.js';
 import { openStore } from './store.js';
 import { createSync } from './sync.js';
-import { h, toast, icon, closeSheet } from './ui.js';
+import { h, toast, icon, closeSheet, alertOn, setAlert, paintSound } from './ui.js';
 
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
 const TABS = { home: ['Hoy', 'home'], train: ['Entrenar', 'dumbbell'], run: ['Correr', 'run'], food: ['Comida', 'food'], progress: ['Progreso', 'chart'] };
@@ -107,6 +107,7 @@ function onState(status) {
 function chrome(visible) {
   $('nav').hidden = !visible;
   $('me').hidden = !visible;
+  $('mute').hidden = !visible;
 }
 
 async function showLogin(info) {
@@ -172,6 +173,8 @@ $('nav').append(...Object.entries(TABS).map(([id, [label, ico]]) =>
   h('button', { type: 'button', 'data-view': id, onclick: () => ctx.go(id) }, icon(ico), h('span', {}, label))));
 $('me').append(icon('user'));
 $('me').onclick = () => ctx.go('profile');
+for (const b of document.querySelectorAll('[data-sound]')) /** @type {any} */ (b).onclick = () => setAlert('sound', !alertOn('sound'));
+paintSound();
 addEventListener('online', resume);
 addEventListener('offline', () => { if (ctx.sync) ctx.sync.report('offline'); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });

@@ -1,7 +1,8 @@
 import { api, DEMO } from '../api.js';
-import { add, h, field, options, toast, download } from '../ui.js';
+import { add, h, field, options, toast, unlockAudio, beep, flash, alertOn, setAlert } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
 import { allSources } from '../science.js';
+import { localBackup, saveFile, exportJson, restoreButton, installSheet, standalone } from './install.js';
 
 export const GOALS = [['', 'Sin elegir'], ['atleta', 'Atleta completo (tipo militar)'], ['recomposicion', 'Perder grasa y ganar músculo'],
   ['fuerza', 'Ganar fuerza'], ['resistencia', 'Ganar resistencia'], ['hyrox', 'HYROX'], ['salud', 'Mantenerme y salud']];
@@ -52,21 +53,27 @@ export async function render(root, ctx) {
     }
   }
 
-  async function localData() {
-    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods', 'marks', 'checks'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
-    return { profile: ctx.user.profile ?? {}, ...Object.fromEntries(tables) };
-  }
-
   async function exportData(kind) {
     try {
-      const data = DEMO ? await localData() : await api.export();
-      if (kind === 'json') download(`fitness-${localDate()}.json`, JSON.stringify(data, null, 2), 'application/json');
-      else download(`fitness-${table.value}-${localDate()}.csv`, `\ufeff${toCsv(data[table.value])}`, 'text/csv');
+      if (kind === 'json') await exportJson(ctx);
+      else {
+        const data = DEMO ? await localBackup(ctx) : await api.export();
+        await saveFile(`fitness-${table.value}-${localDate()}.csv`, `\ufeff${toCsv(data[table.value])}`, 'text/csv');
+      }
       if (pending) toast('Ojo: lo pendiente de sincronizar no va incluido');
     } catch (e) {
       toast(e.message);
     }
   }
+
+  const alertCheck = (id, name, label) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', id, checked: alertOn(name), onchange: (e) => setAlert(name, e.target.checked) }), h('span', {}, label));
+  const testAlert = () => {
+    unlockAudio();
+    beep();
+    flash('go', 'Así te aviso', alertOn('sound') ? 'Con sonido' : 'En silencio');
+    if (!alertOn('sound') && !alertOn('flash')) toast('Tienes el sonido y los destellos apagados');
+  };
 
   add(root, 
     h('form', { class: 'block', onsubmit: submit },
@@ -79,7 +86,14 @@ export async function render(root, ctx) {
       field('Lesiones o limitaciones', injuries),
       field('Unidad de peso', unit),
       h('button', { class: 'primary', id: 'save-profile' }, 'Guardar perfil')),
+    h('section', { class: 'block', id: 'alerts' }, h('h3', {}, 'Avisos'),
+      alertCheck('sound-on', 'sound', 'Sonido: pitidos y voz'),
+      alertCheck('flash-on', 'flash', 'Destellos de color en la pantalla'),
+      h('button', { type: 'button', class: 'wide', id: 'test-alert', onclick: testAlert }, 'Probar aviso'),
+      h('p', { class: 'muted small' }, 'Los avisos solo saltan con la app abierta a la vista. Con el móvil bloqueado o en otra app, no.')),
     h('section', { class: 'block' }, h('h3', {}, 'Apariencia'), field('Tema', theme)),
+    !standalone() && h('section', { class: 'block' }, h('h3', {}, 'Como app en tu móvil'),
+      h('button', { type: 'button', class: 'wide', id: 'install-open', onclick: () => installSheet(ctx) }, 'Ponerla en la pantalla de inicio')),
     h('section', { class: 'block' }, h('h3', {}, 'En qué se basan los consejos'), h('button', { type: 'button', id: 'profile-sources', onclick: allSources }, 'Fuentes científicas')),
     DEMO ? h('section', { class: 'block' },
       h('h3', {}, 'Demo'),
@@ -93,7 +107,8 @@ export async function render(root, ctx) {
       h('button', { onclick: async () => { await ctx.sync.retryErrors(); ctx.render(); } }, 'Sincronizar ahora')),
     h('section', { class: 'block' },
       h('h3', {}, 'Tus datos'),
-      h('button', { id: 'export-json', onclick: () => exportData('json') }, 'Exportar todo (JSON)'),
+      h('button', { class: 'wide', id: 'export-json', onclick: () => exportData('json') }, 'Exportar todo (JSON)'),
+      DEMO && restoreButton(ctx),
       field('Tabla', table),
       h('button', { onclick: () => exportData('csv') }, 'Exportar tabla (CSV)'),
       !DEMO && h('button', { id: 'logout', onclick: ctx.logout }, 'Cerrar sesión'),

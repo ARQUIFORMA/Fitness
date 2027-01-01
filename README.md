@@ -85,6 +85,9 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **Test inicial y plan adaptado:** pruebas guiadas, nivel frente a referencias publicadas, ejercicios que cambian según lesiones y dolor apuntado, y pliometría solo cuando se cumplen los requisitos. Cada sesión dice en qué se basa. Orienta, no diagnostica.
 - **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso. Picoteo y suplementos por unidades (chocolatina, bombón, magnesio…) en cualquier momento del día. Grasa corporal y gasto diario calculados solos (con cinta o, sin ella, por peso, altura, edad y sexo), con dibujo de dónde medir.
 
+- **Silencio con avisos visuales:** botón de altavoz para quitar pitidos y voz; los cambios de tramo, la cuenta atrás, el fin del descanso y el ritmo se avisan con colores a pantalla completa (menos de 2 destellos por segundo; color fijo si reduces el movimiento).
+- **Como app en el móvil:** guía para ponerla en la pantalla de inicio. En la demo, copia en JSON y restauración (la app instalada en iPhone no comparte datos con Safari).
+
 ## Pruebas
 
 ```

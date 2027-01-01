@@ -1,5 +1,5 @@
 // Sesión guiada por tiempo con voz: series de carrera (con GPS), circuitos, estaciones y cronos.
-import { add, h, field, options, toast, speak, beep, unlockAudio, stopRest, keepAwake, empty, meter, num } from '../ui.js';
+import { add, h, field, options, toast, speak, beep, unlockAudio, stopRest, keepAwake, flash, empty, meter, num } from '../ui.js';
 import { fmtTime, parseNum, REASONS, gpsAccept, pathMeters, recentPace, trackStats } from '../logic.js';
 import { why as studies } from '../science.js';
 import { painAsk } from './pain.js';
@@ -71,7 +71,11 @@ export function render(root, ctx) {
       const off = now - s.pace;
       const word = off > s.pace * 0.06 ? 'lento' : off < -s.pace * 0.06 ? 'rápido' : '';
       parts.push(word ? `${Math.round(Math.abs(off))} s más ${word}` : 'a buen ritmo');
-      if (word && ran() - warned > 45) { warned = ran(); speak(`Vas ${word}. Objetivo ${Math.floor(s.pace / 60)} ${Math.round(s.pace % 60)}`); }
+      if (word && ran() - warned > 45) {
+        warned = ran();
+        flash('warn', `Vas ${word}`, `Objetivo ${paceText(s.pace)}`);
+        speak(`Vas ${word}. Objetivo ${Math.floor(s.pace / 60)} ${Math.round(s.pace % 60)}`);
+      }
     }
     live.textContent = parts.filter(Boolean).join(', ');
   }
@@ -91,7 +95,7 @@ export function render(root, ctx) {
 
   function paint() {
     const { i, left } = where();
-    if (i === steps.length) return finish();
+    if (i === steps.length) { flash('go', 'Sesión terminada'); return finish(); }
     if (i !== current) {
       lap();
       current = i;
@@ -105,11 +109,12 @@ export function render(root, ctx) {
       next.textContent = steps[i + 1] ? `Después: ${steps[i + 1].label}` : 'Último tramo';
       card.classList.toggle('work', !isRest(s.label));
       beep();
+      flash(isRest(s.label) ? 'rest' : 'go', s.label, s.pace ? `Ritmo ${paceText(s.pace)}` : s.note ?? '');
       speak(s.pace ? `${s.label}. Ritmo ${Math.floor(s.pace / 60)} ${Math.round(s.pace % 60)}` : [s.label, s.note].filter(Boolean).join('. '));
     }
     gpsLine();
     const second = Math.ceil(left);
-    if (second <= 3 && second !== lastBeep && steps[i].seconds > 5) { lastBeep = second; beep(660, 0.15); }
+    if (second <= 3 && second !== lastBeep && steps[i].seconds > 5) { lastBeep = second; beep(660, 0.15); flash('count', String(second)); }
     clock.textContent = fmtTime(second * 1000);
     progress.replaceChildren(meter(elapsed(), total, `Quedan ${fmtTime((total - elapsed()) * 1000)}`));
   }

@@ -1,5 +1,5 @@
 // Test inicial: datos, salud, lesiones y pruebas guiadas. Al terminar, tu nivel y el plan.
-import { add, h, field, options, chips, toast, meter, unlockAudio, beep, shortDate } from '../ui.js';
+import { add, h, field, options, chips, toast, meter, unlockAudio, beep, flash, keepAwake, shortDate } from '../ui.js';
 import { parseNum, localDate, fmtTime } from '../logic.js';
 import { AREAS, STATUS, parseLimits, formatLimits } from '../adapt.js';
 import { SCREEN, TIME_OFF, TESTS, TEST_NOTE, LEVELS, testsFor, screenValue, parseScreen, latestTest, capacities, plyoFor } from '../assess.js';
@@ -82,7 +82,7 @@ export async function render(root, ctx) {
       button.textContent = 'Parar';
       id = setInterval(() => {
         const ms = Date.now() - start;
-        if (limit && ms >= limit * 1000) { stop(); beep(); toast('Tiempo. Apunta cuántas has hecho.'); } else button.textContent = `${fmtTime(limit ? limit * 1000 - ms : ms)}. Parar`;
+        if (limit && ms >= limit * 1000) { stop(); beep(); flash('go', 'Tiempo', 'Apunta cuántas has hecho'); toast('Tiempo. Apunta cuántas has hecho.'); } else button.textContent = `${fmtTime(limit ? limit * 1000 - ms : ms)}. Parar`;
       }, 250);
       timers.add(id);
     };
@@ -167,5 +167,6 @@ export async function render(root, ctx) {
       state.step === STEPS.length - 1 ? 'Guardar test' : 'Siguiente'),
     state.step > 0 && h('button', { type: 'button', class: 'wide', onclick: () => go(state.step - 1) }, 'Atrás'),
     h('button', { type: 'button', class: 'wide danger', onclick: () => { ctx.keep('assess', null); ctx.go('home'); } }, 'Descartar'));
-  return () => timers.forEach(clearInterval);
+  const release = keepAwake(); // cronómetros y aviso de tiempo necesitan la pantalla encendida
+  return () => { timers.forEach(clearInterval); release(); };
 }

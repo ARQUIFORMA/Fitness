@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-header { display: flex; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 6px; }
+header { display: flex; align-items: center; gap: 6px; max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 6px; }
 h1 { flex: 1; margin: 0; font: 700 38px/1.1 var(--display); }
 h2 { margin: 0; font: 700 26px/1.1 var(--display); }
 h3 { margin: 0 0 6px; font: 700 21px/1.2 var(--display); }
@@ -158,7 +158,9 @@ nav button[aria-current="true"] .ico { stroke-width: 2.8; }
 
 #rest, #toast { position: fixed; left: 12px; right: 12px; max-width: 596px; margin: 0 auto; border-radius: 16px; }
 #rest { z-index: 3; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--ink); color: var(--bg); }
-#rest strong { flex: 1; font: 700 28px var(--display); font-variant-numeric: tabular-nums; }
+#rest p { flex: 1; min-width: 0; margin: 0; line-height: 1.1; }
+#rest p span { display: block; font-size: 13px; }
+#rest strong { font: 700 28px var(--display); font-variant-numeric: tabular-nums; }
 #rest button { min-height: 44px; background: transparent; color: inherit; border: 1px solid currentColor; }
 #toast { z-index: 6; top: calc(12px + env(safe-area-inset-top)); padding: 12px 16px; background: var(--ink); color: var(--bg); text-align: center; }
 
@@ -232,3 +234,17 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 .cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .cal-legend .plate { width: 18px; height: 8px; }
 .chips.days button { flex: 1; min-width: 0; }
+
+/* Avisos visuales: un color por momento, legible desde lejos. */
+#flash { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #3ecf85; color: #000; }
+#flash strong { font: 700 clamp(48px, 15vw, 96px)/1 var(--display); text-wrap: balance; overflow-wrap: anywhere; }
+#flash span { max-width: 30ch; font-size: 22px; font-weight: 600; }
+#flash[data-kind="rest"] { background: #1660d0; color: #fff; }
+#flash[data-kind="count"] { background: #ffc933; color: #000; }
+#flash[data-kind="count"] strong { font-size: 220px; }
+#flash[data-kind="warn"] { background: #d7263d; color: #fff; }
+#flash[data-kind="info"] { background: #6d3fd1; color: #fff; }
+#restore { margin: 8px 0; }
+#sheet .bullets + h3, #sheet section + h3 { margin-top: 16px; }
+#rest button.icon { border: 0; }
+#rest > button:not(.icon) { padding: 8px 12px; }
