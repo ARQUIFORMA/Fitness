@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fitness</title>
-  <meta name="theme-color" content="#0b0d10">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f2f4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -12,13 +13,14 @@
   <script src="js/theme.js"></script>
 </head>
 <body>
-  <header><h1>Fitness</h1><span id="sync" role="status"></span></header>
+  <header><h1 id="title">Fitness</h1><span id="sync" role="status"></span><button type="button" id="me" class="icon" aria-label="Perfil" hidden></button></header>
   <main id="main"></main>
   <div id="rest" hidden>
     <strong id="rest-time"></strong>
     <button type="button" id="rest-add">+30 s</button>
     <button type="button" id="rest-skip">Saltar</button>
   </div>
+  <div id="sheet" hidden></div>
   <div id="toast" role="alert" hidden></div>
   <nav id="nav" aria-label="Secciones" hidden></nav>
   <script type="module" src="js/main.js"></script>

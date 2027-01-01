@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Esquema único: define columnas de la hoja y validación de entrada. */
 final class Schema
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public const COMMON = ['id', 'user_id', 'created_at_utc', 'updated_at_utc', 'synced_at_utc', 'source', 'external_id', 'schema_version', 'deleted'];
 
@@ -14,6 +14,9 @@ final class Schema
         'sets' => 'Strength_Sets',
         'splits' => 'Hyrox_Splits',
         'body' => 'Body_Metrics',
+        'runs' => 'Runs',
+        'routines' => 'Routines',
+        'foods' => 'Nutrition_Logs',
         'audit' => 'Audit_Log',
     ];
 
@@ -26,9 +29,15 @@ final class Schema
             'goal' => ['enum', ['hyrox', 'recomposicion', 'fuerza', 'resistencia', 'salud']],
             'days_week' => ['int', 1, 7], 'session_min' => ['int', 10, 300],
             'equipment' => ['str', 100], 'injuries' => ['str', 500], 'unit' => ['enum', ['kg', 'lb']],
+            // Añadidos en la versión 2. Lo nuevo va siempre al final para ampliar hojas ya creadas.
+            'sex' => ['enum', ['h', 'm']], 'birth_year' => ['int', 1920, 2020], 'height_cm' => ['int', 100, 250],
+            'activity' => ['enum', ['sedentario', 'ligero', 'moderado', 'alto']],
+            'hyrox_date' => ['date'], 'hyrox_goal_s' => ['int', 3000, 20000],
+            'run_distance' => ['enum', ['5k', '10k', '21k', '42k']], 'run_date' => ['date'],
+            'run_ref_m' => ['int', 500, 50000], 'run_ref_s' => ['int', 150, 30000],
         ],
         'sessions' => [
-            'kind' => ['enum', ['gym', 'hyrox'], null, true], 'title' => ['str', 80],
+            'kind' => ['enum', ['gym', 'hyrox', 'home'], null, true], 'title' => ['str', 80],
             'started_at_utc' => ['datetime', null, null, true], 'duration_s' => ['int', 0, 86400],
             'rpe' => ['num', 1, 10], 'notes' => ['str', 500],
         ],
@@ -46,6 +55,19 @@ final class Schema
             'date' => ['date', null, null, true], 'weight_kg' => ['num', 30, 300, true], 'fat_pct' => ['num', 3, 60],
             'waist_cm' => ['num', 30, 250], 'hip_cm' => ['num', 30, 250], 'neck_cm' => ['num', 15, 80],
             'chest_cm' => ['num', 40, 250], 'arm_cm' => ['num', 10, 80], 'thigh_cm' => ['num', 20, 120],
+        ],
+        'runs' => [
+            'type' => ['enum', ['run', 'treadmill', 'walk', 'bike', 'swim', 'other'], null, true], 'title' => ['str', 80],
+            'started_at_utc' => ['datetime', null, null, true], 'duration_s' => ['int', 0, 172800, true],
+            'distance_m' => ['int', 0, 500000, true], 'elevation_m' => ['int', 0, 30000],
+            'hr_avg' => ['int', 30, 250], 'hr_max' => ['int', 30, 250], 'splits' => ['str', 3000], 'track' => ['str', 2500],
+            'via' => ['enum', ['manual', 'gps', 'gpx', 'tcx', 'guided']], 'ref' => ['str', 64], 'notes' => ['str', 500],
+        ],
+        'routines' => ['name' => ['str', 80, null, true], 'items' => ['str', 3000, null, true]],
+        'foods' => [
+            'date' => ['date', null, null, true], 'meal' => ['enum', ['desayuno', 'comida', 'merienda', 'cena'], null, true],
+            'name' => ['str', 120, null, true], 'grams' => ['num', 0, 5000], 'kcal' => ['num', 0, 10000, true],
+            'protein_g' => ['num', 0, 1000], 'carbs_g' => ['num', 0, 1000], 'fat_g' => ['num', 0, 1000],
         ],
         'audit' => ['action' => ['str', 30], 'result' => ['str', 30], 'ip_hash' => ['str', 32]],
     ];

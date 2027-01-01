@@ -1,10 +1,8 @@
-import { h, field, options, toast } from '../ui.js';
+import { add, h, field, options, toast } from '../ui.js';
 import { LABELS, STATIONS, hyroxPlan, targetRunPace, bestStations, bottlenecks, fmtTime, parseTime, localDate } from '../logic.js';
 
-const storageKey = (ctx) => `fitness.hyrox.${ctx.user.id}`;
-
 export async function render(root, ctx) {
-  const active = JSON.parse(localStorage.getItem(storageKey(ctx)) ?? 'null');
+  const active = ctx.load('hyrox');
   return active ? renderActive(root, ctx, active) : renderHome(root, ctx);
 }
 
@@ -19,7 +17,7 @@ async function finish(ctx, state) {
     await ctx.sync.save('splits', { session_id: session.id, seq: i + 1, segment: plan[i].segment, duration_ms: Math.min(7200000, Math.max(0, end - before)) });
     before = end;
   }
-  localStorage.removeItem(storageKey(ctx)); // solo cuando ya está en la cola local
+  ctx.keep('hyrox', null); // solo cuando ya está en la cola local
   ctx.sync.flush();
 }
 
@@ -32,9 +30,9 @@ function renderActive(root, ctx, state) {
     total.textContent = fmtTime(Date.now() - state.start);
     segment.textContent = fmtTime(Date.now() - (state.marks.at(-1) ?? state.start));
   };
-  const store = () => localStorage.setItem(storageKey(ctx), JSON.stringify(state));
+  const store = () => ctx.keep('hyrox', state);
   let busy = false;
-  root.append(h('section', { class: 'card center' },
+  add(root, h('section', { class: 'block center k-hyrox' },
     h('p', { class: 'muted' }, `${i + 1} de ${plan.length} · pareja ${plan[i].pair}`),
     h('h2', { id: 'segment' }, LABELS[plan[i].segment]),
     segment, h('p', { class: 'muted' }, 'Total'), total,
@@ -52,7 +50,7 @@ function renderActive(root, ctx, state) {
       },
     }, state.marks.length >= plan.length - 1 ? 'Terminar' : 'Siguiente'),
     h('button', { onclick: () => { state.marks.pop(); store(); ctx.render(); }, disabled: !state.marks.length }, 'Deshacer'),
-    h('button', { onclick: () => { if (confirm('¿Descartar este simulacro?')) { localStorage.removeItem(storageKey(ctx)); ctx.render(); } } }, 'Descartar')));
+    h('button', { onclick: () => { if (confirm('¿Descartar este simulacro?')) { ctx.keep('hyrox', null); ctx.render(); } } }, 'Descartar')));
   paint();
   const tick = setInterval(paint, 250);
   const awake = navigator.wakeLock?.request('screen').catch(() => null);
@@ -64,13 +62,13 @@ function renderActive(root, ctx, state) {
 
 async function renderHome(root, ctx) {
   const splits = await ctx.list('splits');
-  const sims = (await ctx.list('sessions')).filter((s) => s.kind === 'hyrox')
+  const sims = (await ctx.list('sessions')).filter((s) => s.kind === 'hyrox' && splits.some((x) => x.session_id === s.id))
     .sort((a, b) => b.started_at_utc.localeCompare(a.started_at_utc))
     .map((session) => ({ session, splits: splits.filter((s) => s.session_id === session.id).sort((a, b) => a.seq - b.seq) }));
 
   const pairs = options(Object.values(STATIONS).map((name, i) => [i + 1, `${i + 1}. ${name}`]));
-  const from = h('select', { id: 'from' }, pairs);
-  const to = h('select', { id: 'to', value: '8' }, options(Object.values(STATIONS).map((name, i) => [i + 1, `${i + 1}. ${name}`])));
+  const from = h('select', { id: 'from', value: String(ctx.params.from ?? 1) }, pairs);
+  const to = h('select', { id: 'to', value: String(ctx.params.to ?? 8) }, options(Object.values(STATIONS).map((name, i) => [i + 1, `${i + 1}. ${name}`])));
   const transitions = h('input', { type: 'checkbox', id: 'transitions' });
 
   const best = bestStations(sims.map((s) => s.splits));
@@ -88,22 +86,22 @@ async function renderHome(root, ctx) {
     pace.textContent = s ? `Necesitas correr a ${fmtTime(s * 1000)} por km.` : 'Estaciones y transiciones ya superan tu objetivo.';
   };
 
-  root.append(
-    h('form', { class: 'card', onsubmit: (e) => {
+  add(root, 
+    h('form', { class: 'block', onsubmit: (e) => {
       e.preventDefault();
       if (Number(from.value) > Number(to.value)) return toast('La estación inicial va antes que la final');
-      localStorage.setItem(storageKey(ctx), JSON.stringify({ from: Number(from.value), to: Number(to.value), transitions: transitions.checked, start: Date.now(), marks: [] }));
+      ctx.keep('hyrox', { from: Number(from.value), to: Number(to.value), transitions: transitions.checked, start: Date.now(), marks: [] });
       ctx.render();
     } },
       h('h3', {}, 'Simulacro'),
       field('Desde', from), field('Hasta', to),
       h('label', { class: 'check' }, transitions, 'Cronometrar transiciones'),
-      h('button', { class: 'primary', id: 'start' }, 'Empezar')),
-    h('form', { class: 'card', onsubmit: calc },
+      h('button', { class: 'primary k-hyrox', id: 'start' }, 'Empezar')),
+    h('form', { class: 'block', onsubmit: calc },
       h('h3', {}, 'Ritmo objetivo (carrera completa)'),
       field('Tiempo objetivo', target), field('Total estaciones', stations), field('Total transiciones', trans),
       h('button', {}, 'Calcular ritmo'), pace),
-    h('section', { class: 'card' },
+    h('section', { class: 'block' },
       h('h3', {}, 'Historial'),
       !sims.length && h('p', { class: 'muted' }, 'Aún no has guardado simulacros.'),
       sims.slice(0, 10).map(({ session, splits: own }, i) => {

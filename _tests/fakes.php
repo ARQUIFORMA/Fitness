@@ -42,7 +42,15 @@ final class FakeSheets implements Transport
         } elseif ($path === ':batchUpdate') {
             foreach ($in['requests'] as $r) {
                 if (isset($r['addSheet'])) {
-                    $this->tabs[$r['addSheet']['properties']['title']] = ['id' => count($this->tabs) + 1, 'rows' => []];
+                    $props = $r['addSheet']['properties'];
+                    $this->tabs[$props['title']] = ['id' => count($this->tabs) + 1, 'rows' => [], 'cols' => $props['gridProperties']['columnCount'] ?? 26];
+                } elseif (isset($r['appendDimension'])) {
+                    foreach ($this->tabs as &$t) {
+                        if ($t['id'] === $r['appendDimension']['sheetId']) {
+                            $t['cols'] += $r['appendDimension']['length'];
+                        }
+                    }
+                    unset($t);
                 } else {
                     $range = $r['deleteDimension']['range'];
                     foreach ($this->tabs as &$t) {
@@ -72,9 +80,15 @@ final class FakeSheets implements Transport
         } elseif ($path === '/values:batchUpdate') {
             foreach ($in['data'] as $d) {
                 [$tab, $cell] = explode('!', $d['range']);
+                if (count($d['values'][0]) > $this->tabs[$tab]['cols']) {
+                    return [400, [], '{}'];
+                }
                 $this->tabs[$tab]['rows'][(int) substr($cell, 1) - 1] = $d['values'][0];
             }
         } elseif (preg_match('#^/values/([^:]+):append#', $path, $m)) {
+            if (count($in['values'][0]) > $this->tabs[$m[1]]['cols']) {
+                return [400, [], '{}'];
+            }
             array_push($this->tabs[$m[1]]['rows'], ...$in['values']);
         } else {
             return [404, [], '{}'];

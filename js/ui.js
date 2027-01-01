@@ -1,5 +1,9 @@
 // Helpers de DOM. Todo el texto entra como nodos de texto (sin innerHTML): sin XSS.
 
+const kids = (children) => children.flat(Infinity).filter((c) => c != null && c !== false && c !== '');
+/** Como append, pero ignora lo vacío (para condiciones en línea). */
+export const add = (parent, ...children) => parent.append(...kids(children));
+
 /**
  * @param {string} tag
  * @param {Record<string, any>} [attrs]
@@ -7,7 +11,7 @@
  */
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
-  el.append(...children.flat().filter((c) => c != null && c !== false && c !== ''));
+  add(el, children);
   // Los atributos van después de los hijos para que <select value> funcione.
   for (const [k, v] of Object.entries(attrs)) {
     if (v == null || v === false) continue;
@@ -23,7 +27,7 @@ export function h(tag, attrs = {}, ...children) {
 export function svg(tag, attrs = {}, ...children) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  el.append(...children.flat());
+  el.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return el;
 }
 
@@ -49,14 +53,14 @@ export function unlockAudio() {
   audio?.resume();
 }
 
-function beep() {
+export function beep(freq = 880, seconds = 0.6) {
   navigator.vibrate?.([300, 100, 300]); // iOS no permite vibrar desde la web
   if (!audio) return;
   const osc = audio.createOscillator();
   osc.connect(audio.destination);
-  osc.frequency.value = 880;
+  osc.frequency.value = freq;
   osc.start();
-  osc.stop(audio.currentTime + 0.6);
+  osc.stop(audio.currentTime + seconds);
 }
 
 let restEnd = 0;
@@ -80,7 +84,7 @@ export function startRest(seconds) {
   $('rest-skip').onclick = stopRest;
   paint();
 }
-function stopRest() {
+export function stopRest() {
   clearInterval(restTick);
   $('rest').hidden = true;
 }
@@ -89,4 +93,107 @@ export function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  dumbbell: 'M6 6v12M2.5 9v6M18 6v12M21.5 9v6M6 12h12',
+  run: 'M14 6a2 2 0 1 0-.1 0M7 21l4-6-3-3 3-5 3 4 4 1M11 15l3 2v4M8 9l-3 3',
+  food: 'M7 3v7a2.5 2.5 0 0 0 5 0V3M9.500 12v9M18 3c-2.500 2-2.500 8 0 9v9',
+  chart: 'M4 21V12M10 21V4M16 21v-6M22 21V8',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  check: 'M5 12.500l4.500 4.500L19 7.500',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  next: 'M9 5l7 7-7 7',
+  back: 'M15 5l-7 7 7 7',
+};
+export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }));
+export const iconButton = (name, label, onclick, cls = '') => h('button', { type: 'button', class: `icon ${cls}`, 'aria-label': label, onclick }, icon(name));
+
+/** 1234.5 -> "1.234,5" */
+export const num = (v, digits = 0) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: digits });
+export const shortDate = (iso) => new Date(iso.length === 10 ? `${iso}T12:00` : iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+
+export const heading = (text, action) => h('div', { class: 'heading' }, h('h2', {}, text), action);
+export const empty = (text) => h('p', { class: 'empty' }, text);
+export const stat = (value, label) => h('div', { class: 'stat' }, h('strong', {}, value), h('span', {}, label));
+
+/** Fila pulsable: marca de color de la modalidad, título, detalle y acción a la derecha. */
+/** @param {{ kind?: string, title: any, detail?: any, right?: any, onclick?: (e?: any) => any, attrs?: Record<string, any> }} options */
+export function row({ kind = '', title, detail, right, onclick, attrs = {} }) {
+  const body = [h('span', { class: 'row-text' }, h('strong', {}, title), detail && h('small', {}, detail)), right ?? (onclick && icon('next'))];
+  return h('li', { class: `row ${kind}`, ...attrs }, onclick ? h('button', { type: 'button', class: 'row-hit', onclick }, body) : h('div', { class: 'row-hit' }, body));
+}
+
+export function segmented(entries, value, onchange) {
+  return h('div', { class: 'segmented', role: 'tablist' }, entries.map(([id, label]) =>
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === value), 'data-tab': id, onclick: () => onchange(id) }, label)));
+}
+
+export function meter(value, max, label, kind = '') {
+  const fill = h('i');
+  fill.style.width = `${Math.min(100, max > 0 ? (value / max) * 100 : 0)}%`;
+  return h('div', { class: `meter ${kind}` }, h('span', {}, label), h('div', {}, fill));
+}
+
+/** Panel inferior. Devuelve la función que lo cierra. */
+export function sheet(title, ...content) {
+  const el = $('sheet');
+  el.replaceChildren(h('div', { class: 'sheet-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'sheet-head' }, h('h2', {}, title), iconButton('close', 'Cerrar', closeSheet)),
+    h('div', { class: 'sheet-body' }, content)));
+  el.onclick = (e) => { if (e.target === el) closeSheet(); };
+  el.onkeydown = (e) => { if (e.key === 'Escape') closeSheet(); };
+  el.hidden = false;
+  el.querySelector('button')?.focus();
+  return closeSheet;
+}
+export function closeSheet() {
+  const el = $('sheet');
+  el.hidden = true;
+  el.replaceChildren();
+}
+
+/** Gráfica de líneas por fecha. series: [{points:[{date, value}], cls, dots}] */
+export function lineChart(series, label) {
+  const all = series.flatMap((s) => s.points);
+  const values = all.map((p) => p.value), dates = all.map((p) => p.date).sort();
+  const lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo) * 0.1 || 1;
+  const t0 = Date.parse(dates[0]), span = Date.parse(dates.at(-1)) - t0 || 1;
+  const x = (p) => 38 + ((Date.parse(p.date) - t0) / span) * 294;
+  const y = (v) => 10 + ((hi + pad - v) / (hi - lo + 2 * pad)) * 140;
+  const text = (tx, ty, value, anchor = 'start') => svg('text', { x: tx, y: ty, 'text-anchor': anchor }, value);
+  return h('div', { class: 'chart' }, svg('svg', { viewBox: '0 0 340 176', role: 'img', 'aria-label': label },
+    text(0, y(hi) + 4, num(hi, 1)), hi !== lo && text(0, y(lo) + 4, num(lo, 1)),
+    text(38, 172, shortDate(dates[0])), text(332, 172, shortDate(dates.at(-1)), 'end'),
+    series.map((s) => [
+      s.dots && s.points.map((p) => svg('circle', { cx: x(p), cy: y(p.value), r: 3 })),
+      !s.onlyDots && svg('polyline', { class: s.cls ?? '', points: s.points.map((p) => `${x(p)},${y(p.value)}`).join(' ') }),
+    ])));
+}
+
+export function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'es-ES';
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+/** Mantiene la pantalla encendida; devuelve la función para soltarla. */
+export function keepAwake() {
+  let lock = null, on = true;
+  const ask = async () => {
+    try { if (on && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch { /* sin permiso o sin batería */ }
+  };
+  document.addEventListener('visibilitychange', ask);
+  ask();
+  return () => { on = false; document.removeEventListener('visibilitychange', ask); lock?.release(); };
+}
+
+export function share(text) {
+  if (navigator.share) return navigator.share({ text }).catch(() => {});
+  return navigator.clipboard?.writeText(text).then(() => toast('Copiado al portapapeles'), () => toast('No se pudo copiar'));
 }

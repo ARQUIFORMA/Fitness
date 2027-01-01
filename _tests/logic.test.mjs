@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
+import * as P from '../js/plans.js';
+import { EXERCISES, MUSCLES, MUSCLE_OF, PROGRAMS, FOODS } from '../js/data.js';
 import { createSync } from '../js/sync.js';
 
 test('números, 1RM y discos', () => {
@@ -129,4 +131,78 @@ test('la cola está acotada', async () => {
   await s.q.save('sets', {});
   await s.q.save('sets', {});
   await assert.rejects(s.q.save('sets', {}), /Cola llena/);
+});
+
+test('catálogo: sin repetidos y programas con ejercicios que existen', () => {
+  assert.equal(new Set(EXERCISES.map((e) => e.name)).size, EXERCISES.length);
+  assert.ok(EXERCISES.every((e) => MUSCLES[e.muscle] && e.equipment));
+  for (const p of PROGRAMS) for (const d of p.days) for (const [name, sets, reps] of d.items) assert.ok(MUSCLE_OF[name] && sets > 0 && reps > 0, name);
+  for (const [name, kcal, protein, carbs, fat] of FOODS) assert.ok(kcal >= 0 && kcal <= 900 && protein + carbs + fat <= 101, name);
+});
+
+test('volumen y récords', () => {
+  const set = (exercise, weight_kg, reps) => ({ exercise, weight_kg, reps });
+  assert.equal(L.volume([set('a', 100, 5), set('a', 80, 10)]), 1300);
+  const before = [set('Sentadilla', 100, 5), set('Dominadas', 0, 8)];
+  assert.deepEqual(L.newRecords([set('Sentadilla', 110, 3)], before), [{ exercise: 'Sentadilla', kind: 'peso', value: 110 }]);
+  assert.deepEqual(L.newRecords([set('Dominadas', 0, 10)], before), [{ exercise: 'Dominadas', kind: 'reps', value: 10 }]);
+  assert.deepEqual(L.newRecords([set('Press', 50, 5)], before), [], 'el primer día no es récord');
+});
+
+test('recorrido GPS: distancia, parciales y pausas', () => {
+  const at = (s, lat, extra = {}) => ({ t: s * 1000, lat, lon: 0, ...extra });
+  const a = L.trackStats([at(0, 0), at(300, 0.009), at(600, 0.018)]);
+  assert.ok(Math.abs(a.distance_m - 2001) < 5);
+  assert.deepEqual([a.duration_s, a.splits], [600, '300,300']);
+  const b = L.trackStats([at(0, 0), at(300, 0.009), at(1300, 0.5, { gap: true }), at(1600, 0.509)]);
+  assert.ok(Math.abs(b.distance_m - 2001) < 5, 'el salto de la pausa no cuenta');
+  assert.deepEqual([b.duration_s, b.splits], [600, '300,300']);
+  const long = L.trackStats(Array.from({ length: 5000 }, (_, i) => at(i, -33.123456 + i * 0.00003, { hr: 150 })));
+  assert.ok(long.track.length <= 2500 && long.hr_avg === 150);
+});
+
+test('calorías: fórmula y gasto real', () => {
+  const me = { sex: 'h', birth_year: 2002, height_cm: 178, activity: 'moderado' };
+  const t = L.nutritionTargets(me, 87, null, 2027);
+  assert.deepEqual([t.kcal, t.protein, t.fat, t.measured], [2890, 157, 78, false]);
+  assert.equal(L.nutritionTargets({ ...me, sex: '' }, 87), null);
+  const day = (i) => L.localDate(new Date(2027, 0, i, 12));
+  const foods = Array.from({ length: 14 }, (_, i) => ({ date: day(i + 1), kcal: 2500 }));
+  const flat = [1, 5, 9, 14].map((i) => ({ date: day(i), weight_kg: 87 }));
+  assert.equal(L.adaptiveTdee(foods, flat, day(15)), 2500);
+  const losing = [1, 5, 9, 14].map((i) => ({ date: day(i), weight_kg: 87 - i * 0.1 }));
+  assert.equal(L.adaptiveTdee(foods, losing, day(15)), 3270);
+  assert.equal(L.adaptiveTdee(foods.slice(0, 5), flat, day(15)), null);
+});
+
+test('generador: material, tiempo y músculos descansados', () => {
+  const now = Date.parse('2027-01-10T12:00:00Z');
+  const bare = P.generateWorkout({ material: 'nada', minutes: 60, focus: 'full', now });
+  assert.equal(bare.length, 7);
+  assert.ok(bare.every((x) => EXERCISES.find((e) => e.name === x.exercise).equipment === 'peso'));
+  assert.equal(new Set(bare.map((x) => x.exercise)).size, bare.length);
+  const yesterday = [{ exercise: 'Sentadilla', done_at_utc: '2027-01-09T12:00:00.000Z' }];
+  assert.ok(P.generateWorkout({ history: yesterday, now }).every((x) => MUSCLE_OF[x.exercise] !== 'cuadriceps'));
+  assert.notDeepEqual(P.generateWorkout({ focus: 'empuje', now }), P.generateWorkout({ focus: 'empuje', seed: 1, now }));
+  for (const focus of ['auto', 'full', 'torso', 'pierna', 'empuje', 'tiron']) for (const material of ['gimnasio', 'mancuernas', 'nada']) {
+    assert.ok(P.generateWorkout({ focus, material, minutes: 30, now }).length >= 2, `${focus} ${material}`);
+  }
+});
+
+test('planes de carrera y HYROX', () => {
+  assert.equal(Math.round(P.predictTime(5000, 1500, 10000)), 3127);
+  const plan = P.runPlan({ distance: '10k', date: '2027-03-28', today: '2027-01-04', days: 3, refM: 5000, refS: 1500 });
+  assert.equal(plan.weeks.length, 12);
+  assert.deepEqual(plan.weeks[0].sessions.map((s) => s.type), ['series', 'umbral', 'larga']);
+  assert.deepEqual([plan.weeks[0].phase, plan.weeks.at(-1).phase], ['Base', 'Descarga']);
+  assert.ok(plan.paces.series < plan.paces.umbral && plan.paces.umbral < plan.paces.suave);
+  const hyrox = P.hyroxTraining({ date: '2027-03-28', today: '2027-01-04', days: 4 });
+  assert.equal(hyrox.weeks.length, 12);
+  assert.ok(hyrox.weeks.every((w) => w.sessions.length >= 3 && w.sessions.length <= 4));
+  for (const w of hyrox.weeks) for (const s of w.sessions) {
+    if (s.type === 'fuerza') assert.ok(s.items.every(([name]) => MUSCLE_OF[name]));
+    else if (s.type !== 'sim') assert.ok(s.minutes > 0 && s.steps.every((x) => x.seconds > 0));
+  }
+  const t = P.stationTargets(5400);
+  assert.equal(Math.round(t.runPace * 8 + t.transitions + Object.values(t.stations).reduce((a, b) => a + b, 0)), 5400);
 });

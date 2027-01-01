@@ -28,7 +28,7 @@ final class Repo
         }
     }
 
-    /** Crea las pestañas y cabeceras que falten (una sola vez). */
+    /** Crea las pestañas que falten y amplía cabeceras de versiones anteriores (una sola vez). */
     public function ensure(): void
     {
         $flag = $this->dir . '/cache/schema-' . md5($this->sheets->id() . Schema::VERSION);
@@ -39,16 +39,27 @@ final class Repo
             $have = $this->sheets->tabs();
             $missing = array_values(array_diff(Schema::TABS, array_keys($have)));
             if ($missing) {
-                $this->sheets->batchUpdate(array_map(static fn ($t) => ['addSheet' => ['properties' => ['title' => $t]]], $missing));
+                $tables = array_flip(Schema::TABS);
+                $this->sheets->batchUpdate(array_map(static fn ($t) => ['addSheet' => ['properties' => [
+                    'title' => $t,
+                    'gridProperties' => ['rowCount' => 1000, 'columnCount' => max(26, count(Schema::columns($tables[$t])))],
+                ]]], $missing));
             }
             $headers = $this->sheets->read(array_map(static fn ($t) => "$t!1:1", array_values(Schema::TABS)));
             foreach (Schema::TABS as $table => $tab) {
+                $cols = Schema::columns($table);
                 $found = $headers["$tab!1:1"][0] ?? null;
-                if ($found === null) {
-                    $this->sheets->update(["$tab!A1" => Schema::columns($table)]);
-                } elseif ($found !== Schema::columns($table)) {
-                    throw new RuntimeException("Cabeceras inesperadas en $tab");
+                if ($found === $cols) {
+                    continue;
                 }
+                if ($found !== null) {
+                    // Solo se amplía: las columnas que ya había tienen que ser las mismas y en el mismo orden.
+                    if ($found !== array_slice($cols, 0, count($found))) {
+                        throw new RuntimeException("Cabeceras inesperadas en $tab");
+                    }
+                    $this->sheets->batchUpdate([['appendDimension' => ['sheetId' => $have[$tab], 'dimension' => 'COLUMNS', 'length' => count($cols) - count($found)]]]);
+                }
+                $this->sheets->update(["$tab!A1" => $cols]);
             }
             touch($flag);
         });

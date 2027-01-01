@@ -1,12 +1,16 @@
 import { api, DEMO } from './api.js';
 import { openStore } from './store.js';
 import { createSync } from './sync.js';
-import { h, toast } from './ui.js';
+import { h, toast, icon, closeSheet } from './ui.js';
 
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
-const VIEWS = { gym: 'Gym', hyrox: 'HYROX', body: 'Peso', profile: 'Perfil' };
+const TABS = { home: ['Hoy', 'home'], train: ['Entrenar', 'dumbbell'], run: ['Correr', 'run'], food: ['Comida', 'food'], progress: ['Progreso', 'chart'] };
+// Pantallas sin pestaña propia: [pestaña que queda marcada, título]
+const SUB = { workout: ['train', 'Entreno'], player: ['train', 'Guiado'], hyrox: ['train', 'Simulacro'], profile: [null, 'Perfil'] };
+const PENDING = [['workout', 'workout', 'Tienes un entreno a medias. Continuar'],
+  ['hyrox', 'hyrox', 'Simulacro en marcha. Continuar'], ['gps', 'run', 'Grabación sin terminar. Continuar']];
 const CACHE_KEY = 'fitness.user';
-let view = 'gym';
+let view = 'home';
 let cleanup = null;
 let renderCount = 0;
 let lastReauth = 0;
@@ -16,18 +20,34 @@ const ctx = {
   user: null,
   store: null,
   sync: null,
+  params: {},
   status: { state: 'synced', pending: 0, errors: [] },
   async list(table) {
     return (await ctx.store.all()).filter((r) => r.table === table && !r.data.deleted).map((r) => ({ ...r.data, _status: r.status }));
   },
   async save(table, data) {
-    const row = await ctx.sync.save(table, data);
+    const { _status, ...clean } = data;
+    const row = await ctx.sync.save(table, clean);
     ctx.sync.flush();
     return row;
   },
   async remove(id) {
     await ctx.sync.remove(id);
     ctx.sync.flush();
+  },
+  // Estado de lo que está en marcha (entreno, simulacro, grabación): sobrevive a recargar.
+  load: (name) => JSON.parse(localStorage.getItem(`fitness.${name}.${ctx.user.id}`) ?? 'null'),
+  keep(name, value) {
+    const key = `fitness.${name}.${ctx.user.id}`;
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  },
+  go(name, params = {}) {
+    view = name;
+    ctx.params = params;
+    closeSheet();
+    render();
+    scrollTo(0, 0);
   },
   render,
   setUser(user) {
@@ -42,7 +62,7 @@ const ctx = {
   async forget() {
     await ctx.store.wipe();
     localStorage.removeItem(CACHE_KEY);
-    localStorage.removeItem(`fitness.hyrox.${ctx.user.id}`);
+    for (const name of ['hyrox', 'workout', 'gps']) ctx.keep(name, null);
     location.reload();
   },
 };
@@ -50,25 +70,31 @@ const ctx = {
 async function render() {
   const turn = ++renderCount;
   const module = await import(`./views/${view}.js`);
-  const node = h('div');
+  const node = h('div', { class: `view view-${view}` });
   const clean = await module.render(node, ctx);
   if (turn !== renderCount) return clean?.();
   cleanup?.();
   cleanup = clean;
+  $('title').textContent = (TABS[view] ?? SUB[view])[TABS[view] ? 0 : 1];
+  // Lo que está en marcha se ve desde cualquier pantalla, también tras cerrar la app.
+  for (const [key, target, text] of PENDING) {
+    if (view !== target && ctx.load(key)) node.prepend(h('button', { type: 'button', class: 'banner', onclick: () => ctx.go(target) }, text));
+  }
   $('main').replaceChildren(node);
-  for (const b of $('nav').children) b.setAttribute('aria-current', String(b.dataset.view === view));
+  const tab = TABS[view] ? view : SUB[view][0];
+  for (const b of $('nav').children) b.setAttribute('aria-current', String(b.dataset.view === tab));
 }
 
 function onState(status) {
   ctx.status = status;
   const { state, pending, errors } = status;
   const badge = $('sync');
-  badge.dataset.state = errors.length ? 'error' : state;
-  badge.textContent = errors.length ? `⚠ ${errors.length} con error`
-    : DEMO ? 'Demo · solo en este móvil'
-    : state === 'offline' ? `Sin conexión · ${pending} pendientes`
+  badge.dataset.state = errors.length ? 'error' : DEMO ? 'demo' : state;
+  badge.textContent = errors.length ? `${errors.length} con error`
+    : DEMO ? 'Demo'
+    : state === 'offline' ? `Sin conexión, ${pending} pendientes`
     : state === 'auth' ? 'Vuelve a entrar'
-    : pending ? `↑ ${pending} pendientes` : '✓ Sincronizado';
+    : pending ? `${pending} pendientes` : 'Sincronizado';
   for (const el of $('main').querySelectorAll('[data-id]')) {
     ctx.store.get(el.dataset.id).then((r) => { if (r) el.dataset.status = r.status; });
   }
@@ -78,8 +104,14 @@ function onState(status) {
   }
 }
 
+function chrome(visible) {
+  $('nav').hidden = !visible;
+  $('me').hidden = !visible;
+}
+
 async function showLogin(info) {
-  $('nav').hidden = true;
+  chrome(false);
+  closeSheet();
   cleanup?.();
   cleanup = null;
   renderCount++;
@@ -88,7 +120,7 @@ async function showLogin(info) {
 
 async function enter(user, offline = false) {
   if (user.needsConsent) {
-    $('nav').hidden = true;
+    chrome(false);
     (await import('./views/login.js')).renderConsent($('main'), enter);
     return;
   }
@@ -97,7 +129,7 @@ async function enter(user, offline = false) {
     ctx.sync = createSync({ store: ctx.store, api, onState });
   }
   ctx.setUser(user);
-  $('nav').hidden = false;
+  chrome(true);
   await ctx.sync.report(offline ? 'offline' : 'synced');
   await render();
   refresh(); // también sin conexión: así quedan programados los reintentos
@@ -107,7 +139,8 @@ async function refresh() {
   await ctx.sync.flush();
   try {
     const changed = await ctx.sync.pull();
-    if (changed && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) await render();
+    // No se repinta mientras se escribe ni con un panel abierto o un entreno guiado en marcha.
+    if (changed && $('sheet').hidden && view !== 'player' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) await render();
   } catch { /* se reintentará al volver la conexión */ }
 }
 
@@ -130,13 +163,15 @@ async function boot() {
   if (info) return showLogin(info);
   const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
   if (cached) return enter(cached, true);
-  $('main').replaceChildren(h('section', { class: 'card' },
+  $('main').replaceChildren(h('section', { class: 'block' },
     h('p', {}, 'Necesitas conexión para entrar la primera vez.'),
     h('button', { class: 'primary', onclick: boot }, 'Reintentar')));
 }
 
-$('nav').append(...Object.entries(VIEWS).map(([id, label]) =>
-  h('button', { type: 'button', 'data-view': id, onclick: () => { view = id; render(); } }, label)));
+$('nav').append(...Object.entries(TABS).map(([id, [label, ico]]) =>
+  h('button', { type: 'button', 'data-view': id, onclick: () => ctx.go(id) }, icon(ico), h('span', {}, label))));
+$('me').append(icon('user'));
+$('me').onclick = () => ctx.go('profile');
 addEventListener('online', resume);
 addEventListener('offline', () => { if (ctx.sync) ctx.sync.report('offline'); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });

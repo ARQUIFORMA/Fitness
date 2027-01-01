@@ -70,7 +70,7 @@ final class Client
         $nonce = $this->call('GET', 'session')->data['nonce'];
         $r = $this->call('POST', 'login', ['credential' => test_token($private, ['email' => $email, 'nonce' => $nonce])]);
         if ($consent && $r->status === 200) {
-            $this->call('POST', 'consent', ['accept' => true, 'version' => '1']);
+            $this->call('POST', 'consent', ['accept' => true, 'version' => '2']);
         }
         return $r;
     }
@@ -168,10 +168,10 @@ test('Accesos: sin sesión, origen ajeno, sin CSRF, no invitado, sin consentimie
     $c->login('javi@example.com', $keys['private'], false);
     eq($c->call('POST', 'sync', ['records' => []])->status, 403);
     eq($c->call('GET', 'pull')->status, 403);
-    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '1'], ['origin' => 'https://evil.example'])->status, 403);
-    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '1'], ['x-csrf-token' => ''])->status, 403);
-    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '1'], ['content-type' => 'text/plain'])->status, 415);
-    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '1'])->status, 200);
+    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '2'], ['origin' => 'https://evil.example'])->status, 403);
+    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '2'], ['x-csrf-token' => ''])->status, 403);
+    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '2'], ['content-type' => 'text/plain'])->status, 415);
+    eq($c->call('POST', 'consent', ['accept' => true, 'version' => '2'])->status, 200);
     eq($c->call('GET', 'pull')->status, 200);
     $c->session->data['user']['email'] = 'quitado@example.com';
     eq($c->call('GET', 'pull')->status, 401);
@@ -238,6 +238,58 @@ test('Exportar solo lo propio y borrar cuenta sin tocar a otros', function () us
     eq(str_contains(json_encode($fake->tabs), 'javi@'), false);
     eq($amigo->call('GET', 'export')->data['sets'][0]['exercise'], 'Press');
     eq($javi->call('GET', 'pull')->status, 401);
+});
+
+test('Actividades, rutinas y comida: se guardan, se recuperan y se validan', function () use ($keys, $certs, $tmp) {
+    $c = new Client(new FakeSheets(), "$tmp/i", $certs);
+    $c->login('javi@example.com', $keys['private']);
+    $base = fn () => ['id' => uuid_from_bytes(random_bytes(16)), 'created_at_utc' => now_iso(), 'updated_at_utc' => now_iso()];
+    $run = $base() + ['type' => 'run', 'started_at_utc' => now_iso(), 'duration_s' => 1500, 'distance_m' => 5000, 'splits' => '300,298', 'track' => '-33.10000,-70.20000', 'via' => 'gps'];
+    $routine = $base() + ['name' => 'Pierna', 'items' => '[["Sentadilla",4,8]]'];
+    $food = $base() + ['date' => '2027-01-01', 'meal' => 'comida', 'name' => 'Arroz', 'grams' => 150, 'kcal' => 195, 'protein_g' => 4.1];
+    foreach (['runs' => $run, 'routines' => $routine, 'foods' => $food] as $table => $row) {
+        eq(sync_one($c, $row, $table)['status'], 'ok');
+    }
+    $got = $c->call('GET', 'pull')->data['records'];
+    eq([$got['runs'][0]['track'], $got['runs'][0]['distance_m'], $got['routines'][0]['items'], $got['foods'][0]['kcal']], ['-33.10000,-70.20000', 5000, '[["Sentadilla",4,8]]', 195]);
+    eq(sync_one($c, ['meal' => 'brunch'] + $food, 'foods')['status'], 'rejected');
+    eq(sync_one($c, ['hr_avg' => 500] + $run, 'runs')['status'], 'rejected');
+    eq(sync_one($c, ['track' => str_repeat('1', 2501)] + $run, 'runs')['status'], 'rejected');
+    eq(sync_one($c, ['id' => uuid_from_bytes(random_bytes(16)), 'kind' => 'home'] + $base() + ['started_at_utc' => now_iso()], 'sessions')['status'], 'ok');
+});
+
+test('Perfil ampliado: se guarda, se borra un plan y se rechazan valores raros', function () use ($keys, $certs, $tmp) {
+    $c = new Client(new FakeSheets(), "$tmp/j", $certs);
+    $c->login('javi@example.com', $keys['private']);
+    $r = $c->call('POST', 'profile', ['sex' => 'h', 'birth_year' => 2001, 'height_cm' => 178, 'activity' => 'moderado', 'hyrox_date' => '2027-05-01', 'hyrox_goal_s' => 5400]);
+    eq([$r->status, $r->data['user']['profile']['height_cm'], $r->data['user']['profile']['hyrox_goal_s']], [200, 178, 5400]);
+    $r = $c->call('POST', 'profile', ['hyrox_date' => '', 'hyrox_goal_s' => '']);
+    eq([$r->status, $r->data['user']['profile']['hyrox_date'] ?? '', $r->data['user']['profile']['sex']], [200, '', 'h']);
+    eq($c->call('POST', 'profile', ['height_cm' => 1.78])->status, 400);
+    eq($c->call('POST', 'profile', ['run_distance' => '100k'])->status, 400);
+});
+
+test('Hoja de la versión anterior: amplía columnas sin perder datos', function () use ($keys, $certs, $tmp) {
+    $fake = new FakeSheets();
+    $old = array_slice(Schema::columns('users'), 0, -10); // cabeceras de la versión 1
+    eq(end($old), 'unit');
+    $id = uuid_from_bytes(hash('sha256', 'google:sub-javi@example.com', true));
+    $row = array_fill(0, count($old), '');
+    [$row[0], $row[1], $row[9], $row[10], $row[array_search('goal', $old)]] = [$id, $id, 'javi@example.com', 'Javi', 'hyrox'];
+    $fake->tabs = ['Users_Meta' => ['id' => 7, 'rows' => [$old, $row], 'cols' => 26]];
+    $c = new Client($fake, "$tmp/k", $certs);
+    $c->login('javi@example.com', $keys['private']);
+    $r = $c->call('POST', 'profile', ['run_ref_s' => 1650]);
+    eq([$r->status, $r->data['user']['profile']['goal'], $r->data['user']['profile']['run_ref_s']], [200, 'hyrox', 1650]);
+    eq($fake->tabs['Users_Meta']['rows'][0], Schema::columns('users'));
+    eq(count($fake->tabs['Users_Meta']['rows']), 2);
+    eq($fake->tabs['Users_Meta']['cols'] >= count(Schema::columns('users')), true);
+
+    $bad = new FakeSheets();
+    $bad->tabs = ['Users_Meta' => ['id' => 1, 'rows' => [['id', 'otra']], 'cols' => 26]];
+    $client = new SheetsClient('sheet', fn () => 't', $bad, fn () => null);
+    mkdir("$tmp/l/cache", 0700, true);
+    throws(fn () => (new Repo($client, "$tmp/l"))->ensure(), RuntimeException::class);
 });
 
 test('Configuración: se rechaza dentro de public_html', function () use ($tmp) {

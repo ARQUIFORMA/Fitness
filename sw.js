@@ -1,8 +1,9 @@
 // Solo cachea los ficheros públicos de la app. Las respuestas de /api/ (privadas) nunca.
-const CACHE = 'fitness-v2';
+const CACHE = 'fitness-v3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js',
-  'js/views/login.js', 'js/views/gym.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js'];
+  'js/theme.js', 'js/main.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/logic.js', 'js/ui.js', 'js/data.js', 'js/plans.js',
+  'js/views/login.js', 'js/views/home.js', 'js/views/train.js', 'js/views/workout.js', 'js/views/player.js', 'js/views/run.js',
+  'js/views/food.js', 'js/views/progress.js', 'js/views/hyrox.js', 'js/views/body.js', 'js/views/profile.js'];
 const PATHS = new Set(SHELL.map((p) => new URL(p, location.href).pathname));
 
 self.addEventListener('install', (event) => {

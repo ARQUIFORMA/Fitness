@@ -161,3 +161,112 @@ export function toCsv(rows) {
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
   return [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n');
 }
+
+// ---------- Semana, volumen y récords ----------
+/** Los 7 días (lunes a domingo) de la semana de `today` (YYYY-MM-DD). */
+export function weekDays(today = localDate()) {
+  const [y, m, d] = today.split('-').map(Number);
+  const monday = d - ((new Date(y, m - 1, d).getDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, i) => localDate(new Date(y, m - 1, monday + i, 12)));
+}
+export const volume = (sets) => sets.reduce((s, x) => s + x.weight_kg * x.reps, 0);
+
+/** Mejores marcas por ejercicio. */
+export function records(sets) {
+  const out = {};
+  for (const s of sets) {
+    const r = (out[s.exercise] ??= { e1rm: 0, weight: 0, reps: 0 });
+    r.e1rm = Math.max(r.e1rm, e1rm(s.weight_kg, s.reps, s.rir) ?? 0);
+    r.weight = Math.max(r.weight, s.weight_kg);
+    r.reps = Math.max(r.reps, s.reps);
+  }
+  return out;
+}
+
+/** Récords batidos en `session` respecto a `before`. El primer día de un ejercicio no cuenta. */
+export function newRecords(session, before) {
+  const old = records(before), now = records(session);
+  return Object.entries(now).flatMap(([exercise, r]) => {
+    const o = old[exercise];
+    if (!o) return [];
+    if (r.weight > o.weight) return [{ exercise, kind: 'peso', value: r.weight }];
+    if (r.e1rm > o.e1rm) return [{ exercise, kind: '1rm', value: r.e1rm }];
+    if (!r.weight && r.reps > o.reps) return [{ exercise, kind: 'reps', value: r.reps }];
+    return [];
+  });
+}
+
+// ---------- Recorridos GPS ----------
+export function haversine(a, b) {
+  const rad = Math.PI / 180;
+  const x = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(x));
+}
+
+/** Resume puntos {t(ms), lat, lon, ele?, hr?}: distancia, tiempo, desnivel, pulso, parciales por km y trazado reducido. */
+export function trackStats(points) {
+  let distance = 0, gain = 0, ref = null, nextKm = 1000, mark = points[0].t, idle = 0, hrSum = 0, hrN = 0, hrMax = 0;
+  const splits = [];
+  points.forEach((p, i) => {
+    if (i && p.gap) { // vuelta de una pausa: ni distancia ni tiempo
+      idle += p.t - points[i - 1].t;
+      mark += p.t - points[i - 1].t;
+    } else if (i) {
+      const a = points[i - 1], d = haversine(a, p);
+      while (d > 0 && distance + d >= nextKm) {
+        const at = a.t + (p.t - a.t) * ((nextKm - distance) / d);
+        splits.push(Math.round((at - mark) / 1000));
+        mark = at;
+        nextKm += 1000;
+      }
+      distance += d;
+    }
+    if (Number.isFinite(p.ele)) {
+      if (ref === null || ref - p.ele > 2) ref = p.ele;
+      else if (p.ele - ref > 2) { gain += p.ele - ref; ref = p.ele; }
+    }
+    if (p.hr >= 30 && p.hr <= 250) { hrSum += p.hr; hrN++; hrMax = Math.max(hrMax, p.hr); }
+  });
+  const every = Math.max(1, Math.ceil(points.length / 99));
+  const shape = points.filter((_, i) => i % every === 0 || i === points.length - 1);
+  return {
+    distance_m: Math.round(distance),
+    duration_s: Math.round((points.at(-1).t - points[0].t - idle) / 1000),
+    elevation_m: Math.round(gain),
+    ...(hrN && { hr_avg: Math.round(hrSum / hrN), hr_max: Math.round(hrMax) }),
+    splits: splits.slice(0, 500).join(','),
+    track: shape.map((p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`).join(';'),
+  };
+}
+
+// ---------- Nutrición ----------
+const ACTIVITY = { sedentario: 1.2, ligero: 1.375, moderado: 1.55, alto: 1.725 };
+const GOAL_KCAL = { recomposicion: -300, fuerza: 200 };
+
+/** Gasto real a partir de lo que comes y cómo cambia tu peso (7700 kcal ≈ 1 kg). */
+export function adaptiveTdee(foods, weights, today = localDate()) {
+  const end = Date.parse(today), from = end - 21 * 864e5;
+  const inWindow = (d) => Date.parse(d) >= from && Date.parse(d) < end;
+  const days = {};
+  for (const f of foods) if (inWindow(f.date)) days[f.date] = (days[f.date] ?? 0) + f.kcal;
+  const full = Object.values(days).filter((k) => k >= 1000);
+  const w = weights.filter((x) => inWindow(x.date) || x.date === today).sort((a, b) => a.date.localeCompare(b.date));
+  if (full.length < 10 || w.length < 4 || Date.parse(w.at(-1).date) - Date.parse(w[0].date) < 13 * 864e5) return null;
+  const xs = w.map((x) => Date.parse(x.date) / 864e5), ys = w.map((x) => x.weight_kg);
+  const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+  const slope = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+  const tdee = full.reduce((a, b) => a + b) / full.length - slope * 7700;
+  return tdee >= 1200 && tdee <= 6000 ? Math.round(tdee) : null;
+}
+
+/** Objetivos diarios (Mifflin-St Jeor, o gasto adaptativo si ya hay datos). */
+export function nutritionTargets(profile, kg, measured = null, year = new Date().getFullYear()) {
+  const { sex, birth_year: born, height_cm: cm, activity, goal } = profile;
+  if (!kg || !sex || !born || !cm) return null;
+  const bmr = 10 * kg + 6.25 * cm - 5 * (year - born) + (sex === 'h' ? 5 : -161);
+  const tdee = measured ?? bmr * (ACTIVITY[activity] ?? ACTIVITY.moderado);
+  const kcal = Math.round((tdee + (GOAL_KCAL[goal] ?? 0)) / 10) * 10;
+  const protein = Math.round(kg * (goal === 'recomposicion' ? 2 : 1.8));
+  const fat = Math.round(kg * 0.9);
+  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), tdee: Math.round(tdee), measured: measured !== null };
+}

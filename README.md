@@ -1,8 +1,8 @@
-# Fitness · Fase 1
+# Fitness
 
 **Demo:** en GitHub Pages (`*.github.io`) arranca sin login y guarda los datos solo en el dispositivo; no se sincronizan ni pasan a la instalación de Hostinger.
 
-PWA para gimnasio, HYROX y peso corporal. Grupo cerrado por invitación. PHP en Hostinger + Google Sheets, sin dependencias ni paso de compilación.
+PWA para gimnasio, carrera, entreno en casa, HYROX, comida y peso corporal. Grupo cerrado por invitación. PHP en Hostinger + Google Sheets, sin dependencias ni paso de compilación.
 
 ## Despliegue
 
@@ -53,44 +53,55 @@ Límites de confianza: el navegador no es de fiar (el servidor valida y autoriza
 
 ## Esquema de la hoja
 
-Columnas comunes: `id` (clave, UUID v4) · `user_id` (índice lógico) · `created_at_utc`, `updated_at_utc`, `synced_at_utc` (ISO 8601) · `source` · `external_id` (para deduplicar importaciones, fase 2) · `schema_version` · `deleted` (0/1).
+Columnas comunes: `id` (clave, UUID v4) · `user_id` (índice lógico) · `created_at_utc`, `updated_at_utc`, `synced_at_utc` (ISO 8601) · `source` · `external_id` (sin uso por ahora) · `schema_version` · `deleted` (0/1).
 
 | Pestaña | Columnas propias |
 |---|---|
-| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit |
-| `Sessions` | kind (gym/hyrox), title, started_at_utc, duration_s, rpe, notes |
+| `Users_Meta` | email, name, consent_version, consent_at, goal, days_week, session_min, equipment, injuries, unit, sex, birth_year, height_cm, activity, hyrox_date, hyrox_goal_s, run_distance, run_date, run_ref_m, run_ref_s |
+| `Sessions` | kind (gym/hyrox/home), title, started_at_utc, duration_s, rpe, notes |
 | `Strength_Sets` | session_id, exercise, set_index, reps, weight_kg, rpe, rir, rest_s, superset, setup_note, done_at_utc |
 | `Hyrox_Splits` | session_id, seq, segment, duration_ms |
 | `Body_Metrics` | date, weight_kg, fat_pct, waist_cm, hip_cm, neck_cm, chest_cm, arm_cm, thigh_cm |
+| `Runs` | type, title, started_at_utc, duration_s, distance_m, elevation_m, hr_avg, hr_max, splits, track, via, ref (deduplica importaciones), notes |
+| `Routines` | name, items |
+| `Nutrition_Logs` | date, meal, name, grams, kcal, protein_g, carbs_g, fat_g |
 | `Audit_Log` | action, result, ip_hash |
 
 Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiece por `= + - @ ' tab CR LF` se guarda con `'` delante y se restaura al leer. El CSV exportado también se escapa.
 
+## Qué hace
+
+- **Fuerza:** rutinas propias y programas, generador según tiempo, material y descanso, registro por series con lo anterior a la vista, descanso automático, discos, 1RM, récords y series por músculo.
+- **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas.
+- **En casa y HYROX:** circuitos guiados por voz, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
+- **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
+
 ## Pruebas
 
 ```
-php _tests/run.php                  # 11/11: tokens, validación, IDOR, CSRF, límites, cuota 429, borrado
-node --test _tests/logic.test.mjs   # 10/10: cálculos, sin conexión, reintentos, conflictos
-python3 _tests/e2e.py               # 12 pasos en Chromium móvil: servidor caído, recarga, sincronización, 2 usuarios
+php _tests/run.php                  # tokens, validación, IDOR, CSRF, límites, cuota 429, borrado, ampliación de la hoja
+node --test _tests/logic.test.mjs   # cálculos, planes, GPS, calorías, sin conexión, reintentos, conflictos
+python3 _tests/e2e.py               # Chromium móvil: servidor caído, sincronización, todas las pantallas, 2 usuarios
 ```
 
-También: comprobación de tipos (`tsc --checkJs`, no estricta) y reglas de `.htaccess` en Apache.
+También: comprobación de tipos (`tsc --checkJs`, no estricta). Las reglas de `.htaccess` se comprobaron en Apache en la fase 1.
 
-**No probado** (simulado o sin entorno): Google Sign-In, API de Sheets y cuenta de servicio reales; Hostinger/LiteSpeed; iPhone físico. Haz el paso 4 antes de invitar a nadie.
+**No probado** (simulado o sin entorno): Google Sign-In, API de Sheets y cuenta de servicio reales; Hostinger/LiteSpeed; iPhone físico (GPS, voz y pantalla encendida incluidos); Open Food Facts real. Haz el paso 4 antes de invitar a nadie.
 
 Riesgo conocido: en iPhone, la ventana de Google puede no volver a la app instalada en la pantalla de inicio. Pruébalo pronto; si falla, hay que pasar a inicio de sesión por redirección.
 
 ## Limitaciones
 
-- El primer acceso y guardar el perfil necesitan conexión.
+- El primer acceso, guardar el perfil, crear un plan y consultar un código de barras necesitan conexión.
 - Conflictos: gana el cambio más reciente según el reloj del móvil.
+- El GPS solo graba con la pantalla encendida; no hay Apple Watch ni Apple Health.
+- El código de barras se escribe, no se escanea. No se importan ficheros FIT.
 - iPhone: la web no vibra y el aviso de descanso no suena con la pantalla bloqueada.
+- Los planes son orientativos: se basan en reglas generales, no sustituyen a un entrenador ni a un médico.
 - El cifrado local protege datos en reposo, no frente a XSS ni a un móvil desbloqueado.
 - Cada sincronización lee la pestaña entera: bien para 10 personas; con decenas de miles de filas irá lento (se cambia `Repo.php` por MySQL).
 - El texto de consentimiento es una base, no asesoramiento legal (RGPD).
 
 ## Pendiente
 
-- **Fase 2:** importar GPX/TCX/FIT, cardio y resto de deportes, planificador con descarga, ACWR, EMOM/AMRAP/intervalos, readiness.
-- **Fase 3:** nutrición con Gemini (revisar antes sus condiciones para usuarios en la UE), favoritos, códigos de barras, TDEE y macros.
-- **Fase 4:** modo entrenador de solo lectura, fotos de progreso, recordatorios, calculadora de ergómetros.
+Foto de la comida con IA, importar FIT, natación y bici con sus datos propios, control de carga (ACWR), modo entrenador de solo lectura y recordatorios.

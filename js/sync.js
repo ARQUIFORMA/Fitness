@@ -31,7 +31,14 @@ export function createSync({ store, api, onState = (/** @type {any} */ _status) 
 
   async function push() {
     for (;;) {
-      const batch = (await byStatus('pending')).slice(0, 100);
+      // Hasta 100 registros y ~200 KB por petición (los recorridos GPS pesan más).
+      const batch = [];
+      let size = 0;
+      for (const r of await byStatus('pending')) {
+        size += JSON.stringify(r.data).length + 40;
+        if (batch.length === 100 || (batch.length && size > 200000)) break;
+        batch.push(r);
+      }
       if (!batch.length) return;
       const { results } = await api.sync(batch.map(({ table, data }) => ({ table, data })));
       const byId = new Map(results.map((r) => [r.id, r]));

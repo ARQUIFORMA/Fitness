@@ -1,8 +1,14 @@
 import { api, DEMO } from '../api.js';
-import { h, field, options, toast, download } from '../ui.js';
+import { add, h, field, options, toast, download } from '../ui.js';
 import { toCsv, localDate } from '../logic.js';
 
 const EQUIPMENT = { gimnasio: 'Gimnasio completo', casa: 'Casa', pista: 'Pista', piscina: 'Piscina' };
+
+/** Guarda cambios sueltos del perfil (planes, datos corporales). */
+export async function saveProfile(ctx, changes) {
+  const { user } = await api.profile(changes);
+  ctx.setUser(user);
+}
 
 export async function render(root, ctx) {
   const p = ctx.user.profile ?? {};
@@ -18,18 +24,25 @@ export async function render(root, ctx) {
     if (theme.value === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme.value;
   } }, options([['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']]));
-  const table = h('select', { id: 'table' }, options([['sets', 'Series'], ['sessions', 'Sesiones'], ['splits', 'HYROX'], ['body', 'Peso y medidas']]));
+  const table = h('select', { id: 'table' }, options([['sets', 'Series'], ['sessions', 'Sesiones'], ['runs', 'Actividades'], ['foods', 'Comida'], ['routines', 'Rutinas'], ['splits', 'HYROX'], ['body', 'Peso y medidas']]));
   const confirmText = h('input', { id: 'confirm-delete', placeholder: 'BORRAR', autocomplete: 'off' });
+  const sex = h('select', { id: 'sex', value: p.sex ?? '' }, options([['', 'Sin indicar'], ['h', 'Hombre'], ['m', 'Mujer']]));
+  const born = h('input', { id: 'born', inputmode: 'numeric', placeholder: 'Año', value: String(p.birth_year ?? '') });
+  const height = h('input', { id: 'height', inputmode: 'numeric', placeholder: 'cm', value: String(p.height_cm ?? '') });
+  const activity = h('select', { id: 'activity', value: p.activity || 'moderado' }, options([['sedentario', 'Poca'], ['ligero', 'Ligera'], ['moderado', 'Moderada'], ['alto', 'Alta']]));
   const { pending, errors } = ctx.status;
 
-  async function saveProfile(event) {
+  async function submit(event) {
     event.preventDefault();
+    const year = born.value ? Number(born.value) : '', cm = height.value ? Number(height.value) : '';
+    if (year !== '' && !(Number.isInteger(year) && year >= 1920 && year <= 2020)) return toast('Revisa el año de nacimiento');
+    if (cm !== '' && !(Number.isInteger(cm) && cm >= 100 && cm <= 250)) return toast('La altura va en centímetros');
     try {
-      const { user } = await api.profile({
+      await saveProfile(ctx, {
+        sex: sex.value, birth_year: year, height_cm: cm, activity: activity.value,
         goal: goal.value, days_week: days.value ? Number(days.value) : '', session_min: minutes.value ? Number(minutes.value) : '',
         equipment: equipment.filter((c) => c.checked).map((c) => c.value).join(','), injuries: injuries.value.trim(), unit: unit.value,
       });
-      ctx.setUser(user);
       toast('Perfil guardado');
     } catch (e) {
       toast(e.status ? e.message : 'El perfil necesita conexión para guardarse');
@@ -37,7 +50,7 @@ export async function render(root, ctx) {
   }
 
   async function localData() {
-    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
+    const tables = await Promise.all(['sessions', 'sets', 'splits', 'body', 'runs', 'routines', 'foods'].map(async (t) => [t, (await ctx.list(t)).map(({ _status, ...row }) => row)]));
     return { profile: ctx.user.profile ?? {}, ...Object.fromEntries(tables) };
   }
 
@@ -52,27 +65,29 @@ export async function render(root, ctx) {
     }
   }
 
-  root.append(
-    h('form', { class: 'card', onsubmit: saveProfile },
+  add(root, 
+    h('form', { class: 'block', onsubmit: submit },
       h('h3', {}, ctx.user.name || 'Tu perfil'),
       field('Objetivo', goal),
       h('div', { class: 'grid' }, field('Días por semana', days), field('Minutos por sesión', minutes)),
       h('fieldset', {}, h('legend', {}, 'Equipamiento'), equipment.map((c) => h('label', { class: 'check' }, c, EQUIPMENT[c.value]))),
+      h('h3', {}, 'Para calcular tus calorías'),
+      h('div', { class: 'grid' }, field('Sexo', sex), field('Año de nacimiento', born), field('Altura (cm)', height), field('Actividad diaria', activity)),
       field('Lesiones o limitaciones', injuries),
       field('Unidad de peso', unit),
       h('button', { class: 'primary', id: 'save-profile' }, 'Guardar perfil')),
-    h('section', { class: 'card' }, h('h3', {}, 'Apariencia'), field('Tema', theme)),
-    DEMO ? h('section', { class: 'card' },
+    h('section', { class: 'block' }, h('h3', {}, 'Apariencia'), field('Tema', theme)),
+    DEMO ? h('section', { class: 'block' },
       h('h3', {}, 'Demo'),
       h('p', {}, 'Los datos se guardan solo en este móvil y no pasarán a la app definitiva. Exporta de vez en cuando.'))
-    : h('section', { class: 'card' },
+    : h('section', { class: 'block' },
       h('h3', {}, 'Sincronización'),
       h('p', {}, `${pending} pendientes · ${errors.length} con error`),
       errors.length > 0 && h('ul', { class: 'list' }, errors.map((r) => h('li', {},
         h('span', {}, `${r.table}: ${r.error}`),
         h('button', { onclick: async () => { if (confirm('¿Descartar este cambio?')) { await ctx.store.del(r.id); await ctx.sync.report('synced'); ctx.render(); } } }, 'Descartar')))),
       h('button', { onclick: async () => { await ctx.sync.retryErrors(); ctx.render(); } }, 'Sincronizar ahora')),
-    h('section', { class: 'card' },
+    h('section', { class: 'block' },
       h('h3', {}, 'Tus datos'),
       h('button', { id: 'export-json', onclick: () => exportData('json') }, 'Exportar todo (JSON)'),
       field('Tabla', table),
