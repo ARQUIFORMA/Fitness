@@ -2,10 +2,11 @@
 import { add, h, field, toast, chips, empty } from '../ui.js';
 import { parseNum, parseMark, localDate, REASONS } from '../logic.js';
 import { plausibleTime } from '../marks.js';
+import { warmup, warmCard } from './warm.js';
 
 const STATES = [['done', 'Hecho'], ['partial', 'A medias'], ['skipped', 'No']];
 
-export function render(root, ctx) {
+export async function render(root, ctx) {
   const asked = ctx.params.blocks ? ctx.params : null;
   ctx.params = {};
   let state = ctx.load('checklist');
@@ -61,8 +62,13 @@ export function render(root, ctx) {
     ctx.go('home');
   }
 
+  const warmed = () => { state.warmed = true; persist(); };
+  const warm = !state.warmed && !state.blocks.some((b) => b.status)
+    && warmup(ctx, { title: state.title, blocks: state.blocks, sport: state.sport }, await ctx.list('checks'));
+
   add(root,
     h('h2', {}, state.title),
+    warm && warmCard(ctx, warm, () => { warmed(); ctx.go('checklist'); }, warmed),
     ...state.blocks.map(block),
     field('Tiempo total (minutos, opcional)', text(state, 'time', { id: 'total-time', inputmode: 'numeric' })),
     field('Notas', text(state, 'notes', { maxlength: '300' })),

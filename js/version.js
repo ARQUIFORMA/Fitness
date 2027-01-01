@@ -1,2 +1,2 @@
 // Lo escribe _tools/release.mjs.
-export const VERSION = 'd2db7ba0b9';
+export const VERSION = '6d4d801048';

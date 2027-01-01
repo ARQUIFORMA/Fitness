@@ -267,6 +267,10 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 /* Sesión a la vista, editor y lugares de entreno */
 .plan-list { margin: 0 0 12px; padding-left: 20px; font-size: 15px; }
 .plan-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.warm-list .muted { font-size: 13px; white-space: nowrap; }
+.row.chosen .row-hit { background: color-mix(in srgb, var(--k, #1660d0) 14%, transparent); }
+button.sticky { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1; margin-top: 8px; }
+#move-chips { margin-top: 8px; }
 .edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .edit-grid label { display: block; min-width: 0; }
 .edit-grid input { width: 100%; }

@@ -17,6 +17,7 @@ import { currentLimits, parseLimits, painLevel } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
 import { installCard } from './install.js';
+import { warmup, warmSheet } from './warm.js';
 import { recordCard } from './reps.js';
 import { explainCalories } from './food.js';
 
@@ -65,7 +66,7 @@ function today(ctx, sets, marks, checks, done, since) {
   const rest = chosenDays(p).length && !trainingDays(p).includes(weekDays(date).indexOf(date));
   const basis = { ids: ['acsm2026', 'volumen'], note: 'Ejercicios elegidos según lo que llevas sin trabajar estos días.' };
   return { kind: 'k-gym', basis, title: rest ? 'Hoy toca descansar' : title, detail: rest ? 'Si te apetece, hay un entreno preparado' : `${workout.length} ejercicios elegidos según lo que tienes descansado`,
-    go: () => startWorkout(ctx, sets.length ? 'Entreno del día' : 'Primer entreno', workout, basis) };
+    go: () => startWorkout(ctx, sets.length ? 'Entreno del día' : 'Primer entreno', workout, basis), shown: { title: 'Entreno', items: workout } };
 }
 
 /** Una semana se puede más o menos que otra: el plan se rehace solo para esa semana. */
@@ -132,6 +133,7 @@ export async function render(root, ctx) {
   const targets = nutritionTargets(ctx.user.profile ?? {}, kg, adaptiveTdee(foods, body));
   const eaten = foods.filter((f) => f.date === now);
   const kcal = eaten.reduce((s, f) => s + f.kcal, 0);
+  const warm = plan.go && plan.shown && warmup(ctx, plan.shown, checks, { short: plan.minutes <= 20 });
   const action = (kind, ico, label, onclick, id) => h('button', { type: 'button', class: kind, id, onclick }, icon(ico), h('span', {}, label));
 
   const blank = [sessions, runs, sets, foods, body, marks, checks].every((t) => !t.length);
@@ -154,6 +156,7 @@ export async function render(root, ctx) {
       plan.list?.length > 0 && [plan.purpose && h('p', { class: 'small' }, plan.purpose),
         h('ul', { class: 'plan-list', id: 'today-list' }, plan.list.map((x) => h('li', {}, x))),
         h('p', { class: 'muted small' }, `Unos ${plan.minutes} min.`)],
+      warm && h('button', { type: 'button', class: 'why', id: 'today-warmup', onclick: () => warmSheet(ctx, warm, plan.go) }, `Antes: calentamiento de ${warm.minutes} min`),
       plan.basis && why(plan.basis.ids, plan.basis.note, '¿En qué se basa?'),
       plan.go && h('button', { class: `primary ${plan.kind}`, id: 'start-today', onclick: plan.go }, plan.button ?? 'Empezar'),
       plan.session && h('button', { type: 'button', class: 'wide', id: 'adjust-today', onclick: () => todaySheet(ctx, plan) }, 'Ajustar a hoy'),

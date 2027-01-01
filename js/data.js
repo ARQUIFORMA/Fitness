@@ -118,7 +118,7 @@ export function similar(name) {
   return EXERCISES.filter((e) => e.muscle === MUSCLE_OF[name] && e.name !== name).map((e) => e.name).slice(0, 6);
 }
 
-const plainText = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+export const plainText = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
 // En un crono, "sentadillas" a secas son sin barra.
 const ALIAS = { sentadilla: 'Sentadilla al aire', sentadillas: 'Sentadilla al aire', flexion: 'Flexiones', zancada: 'Zancadas', dominada: 'Dominadas', burpee: 'Burpees' };

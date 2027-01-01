@@ -6,18 +6,26 @@ import { why as studies } from '../science.js';
 import { painAsk } from './pain.js';
 import { pickExercise } from './workout.js';
 import { stepper, editor, saveRecords, badRecord } from './reps.js';
+import { warmup, warmCard, markWarm } from './warm.js';
 
 const isRest = (label) => /^(Descansa|Recupera|Prepárate)/.test(label);
 const minSec = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const paceText = (s) => `${minSec(s)} /km`;
 
-export function render(root, ctx) {
-  const { title, kind, steps, counter, sport, basis } = ctx.params;
+export async function render(root, ctx) {
+  const params = ctx.params;
+  const { title, kind, steps, counter, sport, basis } = params;
   if (!steps) {
     add(root, empty('Elige una sesión para empezar.'), h('button', { class: 'primary', onclick: () => ctx.go('train') }, 'Ver sesiones'));
     return;
   }
   const total = steps.reduce((s, x) => s + x.seconds, 0);
+  // Antes de cualquier sesión (menos el propio calentamiento) se ofrece calentar para lo que toca.
+  let before = null;
+  if (!params.warmup && !params.warmed) {
+    const warm = warmup(ctx, { title, kind, sport, steps }, await ctx.list('checks'), { short: total <= 1200 });
+    before = warmCard(ctx, warm, () => ctx.go('player', { ...params, warmed: true }), () => { params.warmed = true; });
+  }
   let begun = 0, pausedAt = 0, offset = 0, jumped = 0, current = -1, lastBeep = -1, tick = 0, skipped = 0, release = () => {};
   const ran = () => (begun ? ((pausedAt || Date.now()) - begun - offset) / 1000 : 0); // tiempo real, sin pausas
   const elapsed = () => ran() + jumped / 1000; // posición en la sesión: incluye lo saltado
@@ -158,7 +166,7 @@ export function render(root, ctx) {
 
   function paint() {
     const { i, left } = where();
-    if (i === steps.length) { closeStep(); missed(i); flash('go', 'Sesión terminada'); return finish(); }
+    if (i === steps.length) { closeStep(); missed(i); flash('go', params.warmup ? 'Calentamiento hecho' : 'Sesión terminada'); return finish(); }
     if (i !== current) {
       lap();
       closeStep();
@@ -186,11 +194,12 @@ export function render(root, ctx) {
     stopRest();
     begun = Date.now();
     main.textContent = 'Pausar';
+    before?.remove();
     gpsOption?.remove();
     if (useGps?.checked) record();
     controls.append(
       h('button', { id: 'skip', onclick: () => { if (!isRest(steps[where().i]?.label ?? '')) skipped++; jumped += where().left * 1000; paint(); } }, 'Saltar'),
-      h('button', { id: 'stop', onclick: () => { if (confirm('¿Terminar la sesión ahora?')) finish(); } }, 'Terminar'));
+      h('button', { id: 'stop', onclick: () => { if (params.warmup || confirm('¿Terminar la sesión ahora?')) finish(); } }, 'Terminar'));
     release = keepAwake();
     tick = setInterval(paint, 250);
     paint();
@@ -204,6 +213,14 @@ export function render(root, ctx) {
     clearInterval(tick);
     release();
     if (current < steps.length) { lap(); closeStep(); }
+    if (params.warmup) { // calentar no cuenta como entreno: se sigue con lo de hoy
+      markWarm(ctx);
+      speak('Calentamiento hecho');
+      root.replaceChildren();
+      add(root, h('section', { class: 'block center' }, h('h2', {}, 'Calentamiento hecho'), h('p', { class: 'muted' }, 'Ahora, a por lo de hoy.')),
+        h('button', { type: 'button', class: 'primary', id: 'warmup-next', onclick: () => params.back() }, 'Seguir con el entreno'));
+      return;
+    }
     // En un AMRAP cada ronda es una serie de lo que ponía la lista.
     const amrap = steps.findIndex((s) => s.moves);
     if (amrap >= 0 && current >= amrap) {
@@ -251,6 +268,6 @@ export function render(root, ctx) {
   }
 
   const gpsOption = useGps && h('label', { class: 'check' }, useGps, h('span', {}, 'Grabar recorrido y ritmo con GPS'));
-  add(root, h('h3', {}, title), basis && studies(basis.ids, basis.note, '¿En qué se basa?'), card, recBox, progress, gpsOption, round, main, controls);
+  add(root, h('h3', {}, title), basis && studies(basis.ids, basis.note, '¿En qué se basa?'), before, card, recBox, progress, gpsOption, round, main, controls);
   return () => { clearInterval(tick); release(); stopGps(); window.speechSynthesis?.cancel(); };
 }

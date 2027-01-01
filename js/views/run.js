@@ -5,6 +5,7 @@ import { runPlan, RUN_GOALS } from '../plans.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
 import { markForm } from './mark.js';
+import { warmup, warmCard } from './warm.js';
 
 const TYPES = { run: 'Carrera', treadmill: 'Cinta', walk: 'Caminata', bike: 'Bici', swim: 'Natación', other: 'Otro' };
 const GOALS = { '5k': '5 km', '10k': '10 km', '21k': 'Media maratón', '42k': 'Maratón' };
@@ -195,13 +196,15 @@ function manual(ctx) {
     } }, 'Guardar'));
 }
 
-function go(root, ctx) {
+async function go(root, ctx) {
   const saved = ctx.load('gps');
+  const warm = !saved && warmup(ctx, { type: 'suave', title: 'Correr' }, await ctx.list('checks'));
   const type = h('select', { id: 'gps-type', 'aria-label': 'Tipo de actividad' }, options([['run', 'Carrera'], ['walk', 'Caminata'], ['bike', 'Bici']]));
   const file = h('input', { type: 'file', id: 'import-file', accept: '.gpx,.tcx,application/gpx+xml', hidden: true, onchange: () => importFile(ctx, file.files[0]) });
   add(root, 
     saved && h('section', { class: 'block tagged k-run' }, h('h3', {}, 'Tienes una grabación sin terminar'),
       h('div', { class: 'buttons' }, h('button', { class: 'solid k-run', onclick: () => record(ctx, saved) }, 'Recuperar'), h('button', { onclick: () => { ctx.keep('gps', null); ctx.render(); } }, 'Descartar'))),
+    warm && warmCard(ctx, warm, () => ctx.go('run'), () => {}),
     h('section', { class: 'block' }, field('Actividad', type),
       h('button', { class: 'primary huge k-run', id: 'record', onclick: () => record(ctx, null, type.value) }, 'Grabar'),
       h('p', { class: 'muted small' }, 'Usa el GPS del móvil y te canta cada kilómetro. Deja la pantalla encendida: al bloquear el iPhone, la web deja de recibir la posición.')),

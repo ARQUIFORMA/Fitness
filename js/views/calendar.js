@@ -3,6 +3,7 @@ import { add, h, iconButton, segmented, row, sheet, closeSheet, toast, empty, fi
 import { localDate, weekDays, fmtTime } from '../logic.js';
 import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, sickDays, trainingDays, chosenDays, daysFor, DAY_NAMES } from '../schedule.js';
 import { prepare, preview } from './adjust.js';
+import { warmup, warmSheet } from './warm.js';
 import { reminderIcs } from '../stats.js';
 import { currentLimits } from '../adapt.js';
 import { parseScreen } from '../assess.js';
@@ -59,6 +60,8 @@ export async function render(root, ctx) {
     const acts = done.get(iso) ?? [];
     const plan = planned(iso);
     const ready = plan && prepare(ctx, plan.session, checks, iso).session;
+    const warm = ready && warmup(ctx, ready, checks);
+    const begin = () => launch(ctx, ready, plan.kind === 'gym' ? 'home' : plan.kind);
     const eaten = foods.filter((f) => f.date === iso);
     const kg = body.find((b) => b.date === iso)?.weight_kg;
     sheet(capital(text(iso, { weekday: 'long', day: 'numeric', month: 'long' })),
@@ -66,7 +69,8 @@ export async function render(root, ctx) {
       plan && h('section', { class: `block tagged k-${plan.kind}` }, h('h3', {}, ready.title), h('p', { class: 'muted' }, plan.label),
         plan.session.purpose && h('p', { class: 'small' }, plan.session.purpose),
         h('ul', { class: 'plan-list', id: 'day-list' }, preview(ready).map((x) => h('li', {}, x))),
-        h('button', { class: `primary k-${plan.kind}`, id: 'day-start', onclick: () => { closeSheet(); launch(ctx, ready, plan.kind === 'gym' ? 'home' : plan.kind); } }, iso === today ? 'Empezar' : 'Hacerla hoy'),
+        h('button', { type: 'button', class: 'why', id: 'day-warmup', onclick: () => warmSheet(ctx, warm, begin) }, `Antes: calentamiento de ${warm.minutes} min`),
+        h('button', { class: `primary k-${plan.kind}`, id: 'day-start', onclick: () => { closeSheet(); begin(); } }, iso === today ? 'Empezar' : 'Hacerla hoy'),
         iso >= today && (plan.session.items || plan.session.steps) && h('button', { type: 'button', class: 'wide', id: 'day-edit', onclick: () => { closeSheet(); ctx.go('adjust', { session: plan.session, date: iso, kind: plan.kind === 'gym' ? 'home' : plan.kind }); } }, 'Cambiar series, reps o minutos')),
       skip.has(iso) && h('p', {}, 'Marcaste que estabas enfermo: no cuenta como día saltado.'),
       !acts.length && !plan && !skip.has(iso) && empty(iso < today ? 'Sin actividad apuntada.' : training(iso) ? 'Día de entreno.' : 'Descanso.'),

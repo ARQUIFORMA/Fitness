@@ -103,6 +103,7 @@ def add_exercise(page, name):
     page.click("#add-exercise")
     page.fill("#search", name)
     page.locator("#sheet .row-hit", has_text=name).first.click()
+    page.click("#pick-add")
     expect(page.locator(f"section[data-exercise='{name}']")).to_be_visible()
 
 
@@ -161,6 +162,15 @@ try:
         step("login con ID token firmado, consentimiento y CSP de producción")
 
         page.click("#free")
+        expect(page.locator("#warmup h3")).to_contain_text("calentamiento")
+        page.click("#warmup summary")
+        expect(page.locator("#warmup .warm-list li").first).to_be_visible()
+        shot(page, "50-calentamiento-pesas")
+        page.click("#warmup-go")
+        page.click("#play"); page.click("#skip"); page.click("#stop")
+        page.click("#warmup-next")
+        expect(page.locator("#add-exercise")).to_be_visible()
+        expect(page.locator("#warmup")).to_have_count(0)
         add_exercise(page, "Sentadilla")
         mark_set(page, "Sentadilla", "80", "8")
         synced(page)
@@ -394,6 +404,24 @@ try:
         synced(page)
         assert [str(r["reps"]) for r in rows("Strength_Sets") if r["exercise"] == "Burpees"] == ["10", "10"], rows("Strength_Sets")
         step("cronos: AMRAP con rondas contadas y guardado, con las repeticiones de cada ronda")
+
+        nav(page, "train")
+        tab(page, "home")
+        page.locator("#timers .row-hit", has_text="EMOM").click()
+        page.fill("#move-search", "burp")
+        page.locator("#move-chips").get_by_role("button", name="Burpees", exact=True).click()
+        page.fill("#move-search", "subir escaleras con mochila")
+        page.locator("#move-chips button", has_text="Añadir «").click()
+        page.fill("#move-search", "flexiones")
+        page.locator("#move-chips").get_by_role("button", name="Flexiones", exact=True).click()
+        page.fill("#move-search", "")
+        expect(page.locator("#timer-moves")).to_have_value("Burpees\nSubir escaleras con mochila\nFlexiones")
+        expect(page.locator("#move-chips button[aria-pressed=true]")).to_have_count(3)
+        shot(page, "51-cronos-elegir")
+        page.locator("#move-chips").get_by_role("button", name="Subir escaleras con mochila", exact=True).click()
+        expect(page.locator("#timer-moves")).to_have_value("Burpees\nFlexiones")
+        page.click("#sheet [aria-label=Cerrar]")
+        step("cronos: se marcan varios ejercicios y se escriben los que no están")
 
         nav(page, "progress")
         tab(page, "weight")
@@ -1015,6 +1043,12 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         nav(ana, "home"); ana.click("#open-calendar")
         ana.click("[aria-label='Semana siguiente']")
         walk = ana.locator(".cal-week li button", has_text="Caminata").first
+        walk.click()
+        ana.click("#day-warmup")
+        expect(ana.locator("#sheet .warm-list li").first).to_be_visible()
+        expect(ana.locator("#sheet .warm-list")).not_to_contain_text("Trota")  # para andar no hace falta trotar
+        shot(ana, "52-calentamiento-caminata")
+        ana.click("#sheet [aria-label=Cerrar]")
         walk.click(); ana.click("#day-edit")
         ana.locator("#editor input.block-time").first.fill("50")
         shot(ana, "47-editar-tiempo")
@@ -1045,16 +1079,34 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         row_when(ana, "Users_Meta", lambda r: r.get("email") == "ana@example.com" and "4" in str(r.get("week_days")))
         step("una semana con más o menos días: el plan se rehace solo esa semana")
 
+        live = lambda: len([r for r in rows("Strength_Sets") if r.get("exercise") == exercise])
         nav(ana, "progress"); ana.click("text=Marcas")
         ana.locator("#marks .row-hit", has_text=exercise).first.click()
-        entries = ana.locator("#entries > li")
+        entries = ana.locator("#entries > li", has_text="de un entreno")
         expect(entries.first).to_be_visible()
-        before = entries.count()
+        before, sent = entries.count(), live()
         entries.first.get_by_role("button", name="Borrar").click()
-        expect(entries).to_have_count(before - 1) if before > 1 else expect(ana.locator(".view-mark")).to_contain_text("ya no existe")
+        expect(entries).to_have_count(before - 1)
         synced(ana)
-        row_when(ana, "Strength_Sets", lambda r: r.get("exercise") == exercise and str(r.get("deleted")) == "1")
+        for _ in range(50):
+            if live() == sent - 1:
+                break
+            ana.wait_for_timeout(200)
+        assert live() == sent - 1, (sent, live())
         step("en una marca se puede borrar también la serie que viene de un entreno")
+
+        nav(ana, "home"); ana.click("#free")
+        ana.click("#add-exercise")
+        ana.locator("#sheet .row-hit").filter(has=ana.get_by_text("Press militar", exact=True)).click()
+        ana.fill("#search", "Curl del abuelo")
+        ana.locator("#sheet .row-hit", has_text="Crear «Curl del abuelo»").click()
+        expect(ana.locator("#pick-add")).to_have_text("Añadir 2 ejercicios")
+        shot(ana, "53-elegir-varios")
+        ana.click("#pick-add")
+        expect(ana.locator("section[data-exercise='Press militar']")).to_have_count(1)
+        expect(ana.locator("section[data-exercise='Curl del abuelo']")).to_have_count(1)
+        shot(ana, "54-calentamiento-entreno")
+        step("al añadir se marcan varios ejercicios a la vez y se crean los que faltan")
         assert not ana.errors, ana.errors
 
         for p in (page, other):

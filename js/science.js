@@ -41,11 +41,16 @@ export const SOURCES = {
   plancha: ['Strand y col., 2014', `${PMC}PMC4096102`, 'Tiempos de plancha de universitarios, ordenados por percentiles.'],
   vo2: ['Kaminsky y col., registro FRIEND, 2015', `${PMC}PMC4919021`, 'Valores de referencia de VO2máx en cinta por edad y sexo.'],
   cooper: ['Cooper Institute, test de 12 minutos', 'https://www.cooperinstitute.org/blog/50-years-of-the-cooper-12-minute-run', 'La distancia recorrida en 12 minutos sirve para estimar el VO2máx.'],
+  calentar: ['Fradkin y col., J Strength Cond Res, 2010', `${PM}19996770/`, 'Revisión de 32 estudios: calentar moviéndose mejoró el rendimiento en el 79 % de las pruebas medidas.'],
+  generalEspecifico: ['Abad y col., J Strength Cond Res, 2011', `${PM}21544000/`, 'En 13 personas entrenadas, sumar bici suave a las series ligeras mejoró su máximo en prensa de piernas.'],
+  estirar: ['Behm y col., Appl Physiol Nutr Metab, 2016', `${PM}26642915/`, 'Estirar quieto 60 segundos o más por músculo resta algo de rendimiento justo después; estirar en movimiento ayuda un poco.'],
+  torso: ['McCrary y col., Br J Sports Med, 2015', `${PM}25694615/`, 'Para brazos y tronco, calentar en movimiento y con bastante carga mejora fuerza y potencia.'],
+  once: ['Thorborg y col., Br J Sports Med, 2017', `${PM}28087568/`, 'En futbolistas, calentar con fuerza, equilibrio y saltos (programa FIFA 11+) redujo las lesiones en torno a un 39 %.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 
 const OTHERS = ['Máximo estimado: fórmula de Epley.', 'Ritmos y predicciones de carrera: fórmula de Riegel.', 'Calorías de partida: ecuación de Mifflin-St Jeor.',
-  'Porcentajes por semana, calentamiento y reparto de sesiones: criterio habitual de entrenadores, no salen de un ensayo.'];
+  'Porcentajes por semana, ejercicios y segundos del calentamiento y reparto de sesiones: criterio habitual de entrenadores, no salen de un ensayo.'];
 
 function list(ids) {
   return h('ul', { class: 'list' }, ids.map((id) => {

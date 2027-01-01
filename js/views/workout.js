@@ -1,13 +1,14 @@
 // Entreno guiado: una fila por serie. Se apunta en directo lo hecho, lo que no y por qué.
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, stat, empty, row, chips, startRest, stopRest, unlockAudio, keepAwake, share, num } from '../ui.js';
 import { fromKg, toKg, parseNum, localDate, suggestNext, loadCheck, platesPerSide, records, newRecords, volume, working, fmtTime, REASONS } from '../logic.js';
-import { EXERCISES, MUSCLES, TIMED, similar } from '../data.js';
+import { EXERCISES, MUSCLES, TIMED, similar, plainText } from '../data.js';
 import { adaptItems, adaptMove, currentLimits, limitFor } from '../adapt.js';
 import { why } from '../science.js';
 import { painAsk } from './pain.js';
 import { doneList, weekChallenge, amount } from '../stats.js';
 import { warmupSets } from '../marks.js';
 import { guideFor } from '../guides.js';
+import { warmup, warmCard } from './warm.js';
 
 const unitOf = (ctx) => ctx.user.profile?.unit || 'kg';
 const stepOf = (unit) => (unit === 'lb' ? 5 : 2.5);
@@ -100,7 +101,7 @@ export function launch(ctx, s, kind = 'run') {
   return ctx.go('player', { title: s.title, kind: s.kind ?? kind, sport: s.sport, basis: s.basis, steps: s.steps });
 }
 
-/** Buscador de ejercicios en un panel. */
+/** Buscador de ejercicios. Al añadir se pueden marcar varios; al cambiar uno por otro (`like`), solo uno. */
 export async function pickExercise(ctx, onPick, { title = 'Añadir ejercicio', like = '' } = {}) {
   // Al cambiar uno por otro, primero los parecidos que no chocan con tus lesiones.
   const limits = like ? currentLimits(ctx.user.profile ?? {}, await ctx.list('checks')) : [];
@@ -108,25 +109,36 @@ export async function pickExercise(ctx, onPick, { title = 'Añadir ejercicio', l
   const own = [...new Set((await ctx.list('sets')).sort(byTime).reverse().map((s) => s.exercise))];
   const known = new Set(EXERCISES.map((e) => e.name));
   const all = [...EXERCISES, ...own.filter((n) => !known.has(n)).map((name) => ({ name, muscle: '' }))];
-  const search = h('input', { type: 'search', id: 'search', placeholder: 'Buscar ejercicio', 'aria-label': 'Buscar ejercicio' });
+  const search = h('input', { type: 'search', id: 'search', placeholder: 'Buscar o escribir uno nuevo', 'aria-label': 'Buscar ejercicio', maxlength: '80' });
   const muscle = h('select', { id: 'muscle', 'aria-label': 'Músculo' }, options([['', 'Todos los músculos'], ...Object.entries(MUSCLES)]));
   const list = h('div');
-  const choose = (name) => { closeSheet(); onPick(name); };
-  const plain = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  const chosen = new Set();
+  const picked = h('div', { class: 'chips', id: 'chosen' });
+  const done = h('button', { type: 'button', class: 'primary sticky', id: 'pick-add', hidden: true, onclick: () => { closeSheet(); for (const name of chosen) onPick(name); } });
+  const choose = (name) => {
+    if (like) { closeSheet(); onPick(name); return; }
+    if (!chosen.delete(name)) chosen.add(name);
+    paint();
+  };
   const paint = () => {
-    const q = plain(search.value.trim());
-    const found = all.filter((e) => (!muscle.value || e.muscle === muscle.value) && plain(e.name).includes(q))
+    const typed = search.value.trim();
+    const q = plainText(typed);
+    const found = all.filter((e) => (!muscle.value || e.muscle === muscle.value) && plainText(e.name).includes(q))
       .sort((a, b) => (own.includes(b.name) ? 1 : 0) - (own.includes(a.name) ? 1 : 0));
-    const exact = all.some((e) => plain(e.name) === q);
+    const exact = [...all.map((e) => e.name), ...chosen].some((n) => plainText(n) === q);
     list.replaceChildren(h('ul', { class: 'list' },
-      q && !exact && row({ title: `Crear «${search.value.trim()}»`, onclick: () => choose(search.value.trim().slice(0, 80)) }),
-      found.map((e) => row({ title: e.name, detail: MUSCLES[e.muscle], right: icon('plus'), onclick: () => choose(e.name) }))));
+      q && !exact && row({ title: `Crear «${typed}»`, onclick: () => { search.value = ''; choose(typed.slice(0, 80)); } }),
+      found.map((e) => row({ kind: chosen.has(e.name) ? 'chosen' : '', title: e.name, detail: MUSCLES[e.muscle], right: icon(chosen.has(e.name) ? 'check' : 'plus'), onclick: () => choose(e.name) }))));
+    picked.replaceChildren(...[...chosen].map((n) => h('button', { type: 'button', 'aria-pressed': 'true', 'aria-label': `Quitar ${n}`, onclick: () => choose(n) }, `${n} ×`)));
+    done.hidden = !chosen.size;
+    done.textContent = `Añadir ${chosen.size} ${chosen.size === 1 ? 'ejercicio' : 'ejercicios'}`;
   };
   search.addEventListener('input', paint);
   muscle.addEventListener('change', paint);
   paint();
   sheet(title, near.length > 0 && [h('h3', {}, 'Parecidos'),
-    h('div', { class: 'chips', id: 'similar' }, near.map((n) => h('button', { type: 'button', onclick: () => choose(n) }, n))), h('h3', {}, 'Otro')], search, muscle, list);
+    h('div', { class: 'chips', id: 'similar' }, near.map((n) => h('button', { type: 'button', onclick: () => choose(n) }, n))), h('h3', {}, 'Otro')],
+  !like && h('p', { class: 'muted small' }, 'Toca todos los que quieras.'), search, muscle, picked, list, done);
 }
 
 function plates(kg, unit) {
@@ -457,9 +469,15 @@ export async function render(root, ctx) {
       h('button', { class: 'wide', onclick: closeSheet }, 'Seguir entrenando'));
   }
 
+  // Mientras no hay nada apuntado, lo primero es calentar para lo que toca.
+  const warmed = () => { state.warmed = true; persist(); };
+  const warm = !state.warmed && !state.items.some((i) => i.sets.some((s) => s.id))
+    && warmup(ctx, { title: state.title, items: state.items }, await ctx.list('checks'), { short: state.items.length > 0 && state.items.length <= 3 });
+
   add(root,
     h('section', {}, h('h2', {}, state.title), h('div', { class: 'stats' }, stat(clock, 'tiempo'), stat(doneSets, 'series hechas'), stat(moved, 'movidos')),
       state.basis && why(state.basis.ids, state.basis.note, '¿En qué se basa?')),
+    warm && warmCard(ctx, warm, () => { warmed(); ctx.go('workout'); }, warmed),
     ...state.items.map(block),
     state.items.length === 0 && empty('Añade el primer ejercicio para empezar.'),
     h('button', { class: 'wide', id: 'add-exercise', onclick: () => pickExercise(ctx, (name) => {

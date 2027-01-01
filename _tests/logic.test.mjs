@@ -17,6 +17,7 @@ import * as S from '../js/assess.js';
 import * as Y from '../js/plyo.js';
 import * as AD from '../js/adjust.js';
 import { parseBackup, restoreBackup, describe } from '../js/backup.js';
+import { warmupFor } from '../js/warmup.js';
 import { readFileSync } from 'node:fs';
 import { stamp } from '../_tools/release.mjs';
 
@@ -718,4 +719,25 @@ test('semana con más o menos días', () => {
   const s = ['A', 'B', 'C', 'D', 'E'];
   const week = sch.weekSchedule({ sessions: s, days: [0, 2, 4], start: '2027-01-04', today: '2027-01-07', done: new Set(), fill: true });
   assert.deepEqual([...week.map], [['2027-01-07', 'A'], ['2027-01-08', 'B'], ['2027-01-09', 'C'], ['2027-01-10', 'D']]);
+});
+
+test('calentamiento según lo que toca: carrera, caminata, bici, pesas y rodilla', () => {
+  const labels = (session, options) => warmupFor(session, options).steps.map((s) => s.label);
+  const run = labels({ type: 'series', kind: 'run', title: 'Series' });
+  assert.ok(run.includes('Trota muy despacio') && run.includes('Skipping bajo'));
+  const walk = labels({ type: 'suave', sport: 'walk', title: 'Caminata rápida', steps: [{ label: 'Camina rápido', seconds: 1800 }] });
+  assert.ok(!walk.some((l) => /^Trota|Sentadillas/.test(l)) && walk[0].startsWith('Camina despacio'));
+  assert.equal(labels({ type: 'suave', kind: 'home', title: 'Bici suave' })[0], 'Bici muy suave');
+  const press = warmupFor({ items: [['Press banca', 3, 8]] });
+  assert.ok(press.steps.some((s) => /Flexiones contra la pared/.test(s.label)) && !press.steps.some((s) => /Sentadillas|pierna/.test(s.label)));
+  assert.match(press.note, /series ligeras/);
+  // Rodilla con dolor: sin impacto, sin sentadillas, sin saltos ni equilibrio.
+  const knee = warmupFor({ type: 'series', kind: 'run', title: 'Series' }, { limits: [{ area: 'rodilla_d', status: 'dolor' }] });
+  assert.equal(knee.steps[0].label, 'Bici suave');
+  assert.ok(!knee.steps.some((s) => /Trota|Sentadillas|Skipping|Saltitos|Equilibrio/.test(s.label)));
+  // Operado sin dolor: equilibrio a una pierna y nada de saltos en casa.
+  const home = labels({ moves: ['Sentadilla al aire', 'Flexiones', 'Burpees'] }, { limits: [{ area: 'rodilla_d', status: 'op' }], equipment: 'banda' });
+  assert.ok(home.includes('Equilibrio a una pierna') && home.includes('Remo con banda suave'));
+  assert.ok(!home.some((l) => /Jumping|Saltitos|^Skipping/.test(l)));
+  assert.ok(warmupFor({ items: [] }, { short: true }).minutes < warmupFor({ items: [] }).minutes);
 });

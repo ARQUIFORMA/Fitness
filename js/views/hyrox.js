@@ -1,4 +1,5 @@
 import { add, h, field, options, toast } from '../ui.js';
+import { warmup, warmCard } from './warm.js';
 import { LABELS, STATIONS, hyroxPlan, targetRunPace, bestStations, bottlenecks, fmtTime, parseTime, localDate } from '../logic.js';
 
 export async function render(root, ctx) {
@@ -62,6 +63,7 @@ function renderActive(root, ctx, state) {
 
 async function renderHome(root, ctx) {
   const splits = await ctx.list('splits');
+  const warm = warmup(ctx, { type: 'sim', title: 'Simulacro' }, await ctx.list('checks'));
   const sims = (await ctx.list('sessions')).filter((s) => s.kind === 'hyrox' && splits.some((x) => x.session_id === s.id))
     .sort((a, b) => b.started_at_utc.localeCompare(a.started_at_utc))
     .map((session) => ({ session, splits: splits.filter((s) => s.session_id === session.id).sort((a, b) => a.seq - b.seq) }));
@@ -86,7 +88,7 @@ async function renderHome(root, ctx) {
     pace.textContent = s ? `Necesitas correr a ${fmtTime(s * 1000)} por km.` : 'Estaciones y transiciones ya superan tu objetivo.';
   };
 
-  add(root, 
+  add(root, warmCard(ctx, warm, () => ctx.go('hyrox', ctx.params), () => {}),
     h('form', { class: 'block', onsubmit: (e) => {
       e.preventDefault();
       if (Number(from.value) > Number(to.value)) return toast('La estación inicial va antes que la final');

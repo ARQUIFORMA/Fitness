@@ -2,7 +2,7 @@
 import { add, h, icon, iconButton, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat } from '../ui.js';
 import { localDate, parseTime, parseNum, fmtTime, bestStations, timerSteps, LABELS, STATIONS } from '../logic.js';
 import { generateWorkout, freshMuscles, hyroxTraining, stationTargets } from '../plans.js';
-import { PROGRAMS, CIRCUITS, MUSCLES, MUSCLE_OF, parseMove, circuitSteps } from '../data.js';
+import { PROGRAMS, CIRCUITS, EXERCISES, MUSCLES, MUSCLE_OF, parseMove, plainText, circuitSteps } from '../data.js';
 import { startWorkout, launch, pickExercise } from './workout.js';
 import { currentLimits, adaptMove } from '../adapt.js';
 import { plyoFor } from '../assess.js';
@@ -104,13 +104,55 @@ const TIMERS = [
   ['tabata', 'Tabata o intervalos', 'Trabajo y descanso con aviso', [['work', 'Trabajo (s)', 20, 5, 600], ['rest', 'Descanso (s)', 10, 0, 600], ['rounds', 'Rondas', 8, 1, 40]]],
 ];
 
-function timer(ctx, [mode, title, detail, settings]) {
+/** Lista para marcar ejercicios de un crono: cada uno es una línea del cuadro, que se puede editar. */
+function movePicker(moves, own) {
+  const common = [...new Set([...own, ...CIRCUITS.flatMap((c) => c.moves)])];
+  const all = [...new Set([...common, ...EXERCISES.map((e) => e.name), 'Jumping jacks'])];
+  const lines = () => moves.value.split('\n').map((t) => t.trim()).filter(Boolean);
+  const chosen = () => lines().map((l) => parseMove(l).exercise);
+  const chips = h('div', { class: 'chips', id: 'move-chips' });
+  const write = (next) => {
+    if (next.join('\n').length > 300) return toast('No caben más ejercicios');
+    moves.value = next.join('\n');
+    paint();
+  };
+  const toggle = (name) => write(chosen().includes(name) ? lines().filter((l) => parseMove(l).exercise !== name) : [...lines(), name]);
+  const matches = () => { const q = plainText(search.value.trim()); return q ? all.filter((n) => plainText(n).includes(q)).slice(0, 30) : []; };
+  /** Lo que no está en la lista se añade tal como se escribe ("20 mountain climbers"). */
+  const addTyped = () => {
+    const text = search.value.trim();
+    search.value = '';
+    if (text) write([...lines(), text.charAt(0).toUpperCase() + text.slice(1)]);
+  };
+  const search = h('input', { type: 'search', id: 'move-search', placeholder: 'Buscar o escribir uno nuevo', 'aria-label': 'Buscar ejercicio', maxlength: '60',
+    onkeydown: (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = matches()[0];
+      if (first && !chosen().includes(first)) toggle(first); else if (!first) addTyped();
+    } });
+  const paint = () => {
+    const typed = search.value.trim();
+    const marked = chosen();
+    const found = typed ? matches() : [...new Set([...marked, ...common.slice(0, 16)])];
+    const chip = (name, label, onclick) => h('button', { type: 'button', 'aria-pressed': String(marked.includes(name)), onclick }, label);
+    chips.replaceChildren(...found.map((n) => chip(n, n, () => toggle(n))));
+    if (typed && !all.some((n) => plainText(n) === plainText(typed))) chips.prepend(chip(typed, `Añadir «${typed}»`, addTyped));
+  };
+  search.addEventListener('input', paint);
+  moves.addEventListener('input', paint);
+  paint();
+  return h('details', { open: true, id: 'move-picker' }, h('summary', {}, 'Elegir de la lista (puedes marcar varios)'), search, chips);
+}
+
+async function timer(ctx, [mode, title, detail, settings]) {
+  const own = [...new Set((await ctx.list('sets')).map((s) => s.exercise).reverse())].slice(0, 8);
   const inputs = settings.map(([key, label, value]) => [key, h('input', { inputmode: 'numeric', id: `timer-${key}`, value: String(value) }), label]);
-  const moves = h('textarea', { id: 'timer-moves', maxlength: '300', placeholder: '10 burpees' });
+  const moves = h('textarea', { id: 'timer-moves', maxlength: '300', placeholder: '10 burpees', rows: '3' });
   sheet(title, h('p', { class: 'muted' }, detail),
     h('div', { class: 'grid' }, inputs.map(([, input, label]) => field(label, input))),
-    field('Ejercicios, uno por línea (opcional)', moves),
-    h('button', { class: 'primary k-home', id: 'start-timer', onclick: () => {
+    field('Ejercicios, uno por línea (opcional)', moves), movePicker(moves, own),
+    h('button', { class: 'primary k-home sticky', id: 'start-timer', onclick: () => {
       const values = {};
       for (const [i, [key, input, label]] of inputs.entries()) {
         const [, , , min, max] = settings[i];
