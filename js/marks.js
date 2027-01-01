@@ -37,7 +37,7 @@ export const keyOf = (e) => `${e.exercise}|${e.metric}|${e.metric === 'time' ? e
 
 export function allEntries(marks, sets) {
   const done = working(sets).map((s) => {
-    const base = { exercise: s.exercise, date: localDate(s.done_at_utc), workout: true };
+    const base = { exercise: s.exercise, date: localDate(s.done_at_utc), workout: true, set_id: s.id };
     if (TIMED.has(s.exercise)) return { ...base, metric: 'hold', seconds: s.reps, weight_kg: s.weight_kg };
     if (BODYWEIGHT.has(s.exercise) || !s.weight_kg) return { ...base, metric: 'reps', reps: s.reps, weight_kg: s.weight_kg };
     return { ...base, metric: 'weight', weight_kg: s.weight_kg, reps: s.reps, rir: s.rir };

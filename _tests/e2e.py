@@ -1038,12 +1038,23 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         step("tiempos y rondas editables por día; una molestia leve pone la sesión en suave")
 
         nav(ana, "home"); ana.click("#week-days")
-        expect(ana.locator("#sheet [data-days]")).to_have_count(6)
+        expect(ana.locator("#sheet [data-days]")).to_have_count(7)
         shot(ana, "49-dias-semana")
         ana.click("#sheet [data-days='4']")
         expect(ana.locator("#week-days")).to_contain_text("4 días")
         row_when(ana, "Users_Meta", lambda r: r.get("email") == "ana@example.com" and "4" in str(r.get("week_days")))
         step("una semana con más o menos días: el plan se rehace solo esa semana")
+
+        nav(ana, "progress"); ana.click("text=Marcas")
+        ana.locator("#marks .row-hit", has_text=exercise).first.click()
+        entries = ana.locator("#entries > li")
+        expect(entries.first).to_be_visible()
+        before = entries.count()
+        entries.first.get_by_role("button", name="Borrar").click()
+        expect(entries).to_have_count(before - 1) if before > 1 else expect(ana.locator(".view-mark")).to_contain_text("ya no existe")
+        synced(ana)
+        row_when(ana, "Strength_Sets", lambda r: r.get("exercise") == exercise and str(r.get("deleted")) == "1")
+        step("en una marca se puede borrar también la serie que viene de un entreno")
         assert not ana.errors, ana.errors
 
         for p in (page, other):

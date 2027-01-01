@@ -219,7 +219,12 @@ export async function render(root, ctx) {
       heading('Historial', h('button', { id: 'add-entry', onclick: () => markForm(ctx, { exercise, metric, meters: group.meters }) }, 'Apuntar')),
       h('ul', { class: 'list', id: 'entries' }, [...group.list].reverse().slice(0, 40).map((e) => row({
         kind: 'k-gym', title: describe(e, unit), detail: `${shortDate(e.date)}, ${e.workout ? 'de un entreno' : e.note || 'apuntada'}`,
-        right: e.id ? h('button', { type: 'button', class: 'icon', 'aria-label': `Borrar ${describe(e, unit)}`, onclick: async () => { if (confirm('¿Borrar esta marca?')) { await ctx.remove(e.id); ctx.render(); } } }, icon('close')) : null,
+        // Lo de un entreno también se puede borrar: se quita esa serie.
+        right: h('button', { type: 'button', class: 'icon', 'aria-label': `Borrar ${describe(e, unit)}`, onclick: async () => {
+          if (!confirm(e.workout ? '¿Borrar esta serie del entreno?' : '¿Borrar esta marca?')) return;
+          await ctx.remove(e.workout ? e.set_id : e.id);
+          ctx.render();
+        } }, icon('close')),
       }))));
   }
 }
