@@ -38,6 +38,11 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0 10p
 .field { display: block; margin-bottom: 12px; }
 .field > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.grid > * { min-width: 0; }
+/* En iPhone el campo de fecha trae ancho propio y se sale de su columna. */
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.how { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .grid3 { grid-template-columns: 1fr 1fr 1fr; }
 .check { display: flex; align-items: center; min-height: 44px; }
 fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; }
@@ -181,6 +186,7 @@ button.why { min-height: 36px; padding: 4px 0; font-size: 14px; font-weight: 400
 .figure .silhouette { fill: var(--line); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 .figure .arm { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .figure .tape { stroke: var(--red); stroke-width: 3; stroke-dasharray: 5 3; }
+.figure .tape.on { stroke: var(--blue); stroke-width: 7; stroke-dasharray: none; }
 .figure .tape-label { fill: var(--ink); font-size: 12px; font-weight: 700; }
 .figure-box input[type=range] { width: 100%; margin: 8px 0; }
 .bullets { margin: 0; padding-left: 18px; display: grid; gap: 8px; }

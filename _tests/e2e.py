@@ -62,6 +62,14 @@ def row_when(page, tab_name, match):
     raise AssertionError(f"no llegó la fila a {tab_name}: {rows(tab_name)}")
 
 
+def until(page, expression):
+    """Como wait_for_function, que usa eval en la página y la CSP de la app lo bloquea."""
+    for _ in range(200):
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f"no se cumplió: {expression}")
+
 def synced(page):
     expect(page.locator("#sync")).to_have_text("Sincronizado", timeout=40000)
 
@@ -375,6 +383,13 @@ try:
         page.fill("#bw", "870")
         page.click("#save-body")
         expect(page.locator("#toast")).to_contain_text("fuera de rango")
+        page.fill("#bw", "87")
+        page.select_option("#body-sex", "h"); page.fill("#body-born", "2002"); page.fill("#body-height", "178")
+        expect(page.locator("#auto-body")).to_contain_text("≈")
+        page.get_by_text("dónde medir").click()
+        page.focus("#thigh_cm")
+        expect(page.locator(".figure .tape.on")).to_have_attribute("data-band", "thigh")
+        page.locator("main form").screenshot(path=os.path.join(os.environ.get("SHOTS", "/tmp"), "peso.png"))
         page.fill("#date", (TODAY - datetime.timedelta(days=1)).isoformat()); page.fill("#bw", "87"); page.click("#save-body")
         expect(page.locator("#weights li")).to_have_count(1)
         page.fill("#bw", "87,4"); page.click("#save-body")
@@ -393,6 +408,11 @@ try:
 
         nav(page, "food")
         expect(page.locator("main")).to_contain_text("te quedan")
+        page.click("#how-kcal")
+        expect(page.locator("#kcal-steps")).to_contain_text("En reposo")
+        page.screenshot(path=os.path.join(os.environ.get("SHOTS", "/tmp"), "kcal.png"))
+        page.keyboard.press("Escape")
+        expect(page.locator("#sheet")).to_be_hidden()
         page.click("#add-food")
         tab(page, "foods")
         page.fill("#food-search", "arroz")
@@ -554,7 +574,7 @@ try:
         expect(page.locator("main")).to_contain_text("Comprueba tu técnica")
         page.set_input_files("#video-file", {"name": "yo.webm", "mimeType": "video/webm", "buffer": clip(page)})
         expect(page.locator("#my-video")).to_be_visible()
-        page.wait_for_function("document.querySelector('#my-video').readyState >= 1")
+        until(page, "document.querySelector('#my-video').readyState >= 1")
         page.click("#analyze")  # el detector se carga con la CSP de producción; en este vídeo no hay nadie
         expect(page.locator("#analysis-fail")).to_contain_text("No te veo bien", timeout=180000)
         shot(page, "22-tutorial", full=True)

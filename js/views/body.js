@@ -1,7 +1,18 @@
-import { add, h, field, toast, lineChart, row, iconButton, shortDate } from '../ui.js';
-import { movingAverage, weightCheck, localDate, fromKg, toKg, parseNum } from '../logic.js';
+import { add, h, field, options, toast, lineChart, row, iconButton, shortDate, stat, num } from '../ui.js';
+import { movingAverage, weightCheck, localDate, fromKg, toKg, parseNum, autoFat, nutritionTargets } from '../logic.js';
+import { silhouette } from './bodyfat.js';
+import { saveProfile } from './profile.js';
+import { why } from '../science.js';
 
-const PERIMETERS = { waist_cm: 'Cintura', hip_cm: 'Cadera', neck_cm: 'Cuello', chest_cm: 'Pecho', arm_cm: 'Brazo', thigh_cm: 'Muslo' };
+// [nombre, dónde pasar la cinta, zona en la figura]
+const PERIMETERS = {
+  neck_cm: ['Cuello', 'Justo debajo de la nuez, con la cinta un poco inclinada hacia delante.', 'neck'],
+  chest_cm: ['Pecho', 'A la altura de los pezones (mujeres: la parte más salida), con los brazos relajados.', 'chest'],
+  arm_cm: ['Brazo', 'A mitad de camino entre hombro y codo, con el brazo colgando sin apretar.', 'arm'],
+  waist_cm: ['Cintura', 'Hombres: a la altura del ombligo. Mujeres: la parte más estrecha. Rodea todo el cuerpo.', 'waist'],
+  hip_cm: ['Cadera', 'Por la parte más ancha de los glúteos, con los pies juntos.', 'hip'],
+  thigh_cm: ['Muslo', 'A mitad de camino entre la ingle y la rodilla, de pie.', 'thigh'],
+};
 
 export async function render(root, ctx) {
   const unit = ctx.user.profile?.unit || 'kg';
@@ -10,6 +21,38 @@ export async function render(root, ctx) {
   const weight = h('input', { id: 'bw', inputmode: 'decimal', autocomplete: 'off' });
   const fat = h('input', { id: 'fat', inputmode: 'decimal', autocomplete: 'off' });
   const perimeters = Object.fromEntries(Object.keys(PERIMETERS).map((k) => [k, h('input', { id: k, inputmode: 'decimal', autocomplete: 'off' })]));
+
+  // Lo que hace falta para calcularlo solo y aún no está en el perfil, se pide aquí una vez.
+  const p = ctx.user.profile ?? {};
+  const sex = !p.sex && h('select', { id: 'body-sex' }, options([['', 'Elige'], ['h', 'Hombre'], ['m', 'Mujer']]));
+  const born = !p.birth_year && h('input', { id: 'body-born', inputmode: 'numeric', placeholder: '2000' });
+  const height = !p.height_cm && h('input', { id: 'body-height', inputmode: 'numeric', placeholder: '170' });
+  const missing = () => {
+    const year = Math.round(parseNum(born?.value ?? '')), cm = Math.round(parseNum(height?.value ?? ''));
+    return { ...(sex?.value && { sex: sex.value }), ...(year >= 1920 && year <= 2015 && { birth_year: year }), ...(cm >= 100 && cm <= 250 && { height_cm: cm }) };
+  };
+
+  // Resultados al momento, con lo escrito o con el último peso guardado.
+  const auto = h('div', { id: 'auto-body', 'aria-live': 'polite' });
+  const lastOf = (key) => [...rows].reverse().find((r) => r[key])?.[key];
+  const value = (key) => (perimeters[key].value.trim() ? parseNum(perimeters[key].value) : lastOf(key));
+  function calc() {
+    const profile = { ...p, ...missing() };
+    const typed = toKg(parseNum(weight.value), unit);
+    const kg = typed >= 30 && typed <= 300 ? typed : lastOf('weight_kg');
+    const fatNow = autoFat(profile, { weight_kg: kg, neck_cm: value('neck_cm'), waist_cm: value('waist_cm'), hip_cm: value('hip_cm') });
+    auto.replaceChildren();
+    if (!kg || !fatNow) {
+      add(auto, h('p', { class: 'muted small' }, 'Escribe tu peso y calculo tu grasa y tus calorías sin que midas nada.'));
+      return;
+    }
+    const targets = nutritionTargets(profile, kg);
+    add(auto, h('h3', {}, 'Calculado solo'),
+      h('div', { class: 'stats' }, stat(`${fatNow.how === 'peso' ? '≈ ' : ''}${num(fatNow.pct, 1)} %`, 'grasa'), stat(`${num(fromKg(kg * (1 - fatNow.pct / 100), unit), 1)} ${unit}`, 'sin grasa'), targets && stat(num(targets.tdee), 'kcal que gastas al día')),
+      h('p', { class: 'muted small' }, fatNow.how === 'cinta' ? 'Grasa calculada con tus medidas de cinta.'
+        : 'Grasa estimada por peso, altura, edad y sexo (puede fallar 4 puntos, y sale de más si tienes músculo). Con cuello y cintura afina más.'),
+      why(['grasaPeso', 'grasa']));
+  }
 
   async function save(event) {
     event.preventDefault();
@@ -28,17 +71,40 @@ export async function render(root, ctx) {
     }
     // Un registro por día: si ya existe, se actualiza conservando lo que no cambies.
     const { _status, ...existing } = rows.find((r) => r.date === date.value) ?? {};
-    await ctx.save('body', { ...existing, date: date.value, weight_kg: kg, ...extra });
+    const record = { ...existing, date: date.value, weight_kg: kg, ...extra };
+    const extras = missing();
+    if (Object.keys(extras).length) await saveProfile(ctx, extras).catch(() => toast('El perfil se guardará cuando haya conexión'));
+    // Solo se guarda como grasa lo medido con cinta o lo que escribas; la estimación por peso se recalcula.
+    const measured = autoFat({ ...ctx.user.profile, ...extras }, record);
+    if (measured?.how === 'cinta' && !('fat_pct' in extra)) record.fat_pct = measured.pct;
+    await ctx.save('body', record);
+    toast('Peso guardado');
     ctx.render();
   }
 
+  const describeFat = (r) => {
+    if (r.fat_pct) return `, ${num(r.fat_pct, 1)} % de grasa`;
+    const rough = autoFat(p, { weight_kg: r.weight_kg }, Number(r.date.slice(0, 4)));
+    return rough ? `, ≈ ${num(rough.pct, 1)} % de grasa` : '';
+  };
   const points = rows.map((r) => ({ date: r.date, value: fromKg(r.weight_kg, unit) }));
   const ma7 = movingAverage(points, 7);
 
-  add(root, 
-    h('form', { class: 'block', onsubmit: save },
-      h('div', { class: 'grid' }, field('Fecha', date), field(`Peso (${unit})`, weight), field('% grasa (opcional)', fat)),
-      h('details', {}, h('summary', {}, 'Perímetros (cm)'), h('div', { class: 'grid' }, Object.entries(PERIMETERS).map(([k, label]) => field(label, perimeters[k])))),
+  const figure = silhouette(p.sex === 'm', Object.values(PERIMETERS).map(([, , band]) => band));
+  const mark = (band) => { for (const line of figure.querySelectorAll('.tape')) line.classList.toggle('on', line.dataset.band === band); };
+  const measure = ([key, [label, where, band]]) => {
+    perimeters[key].addEventListener('focus', () => mark(band));
+    return h('label', { class: 'field' }, h('span', {}, label), h('small', { class: 'how' }, where), perimeters[key]);
+  };
+
+  add(root,
+    h('form', { class: 'block', onsubmit: save, oninput: calc },
+      h('div', { class: 'grid' }, field('Fecha', date), field(`Peso (${unit})`, weight),
+        sex && field('Sexo', sex), born && field('Año de nacimiento', born), height && field('Altura (cm)', height)),
+      auto,
+      h('details', {}, h('summary', {}, 'Medidas con cinta (opcional): dónde medir'),
+        h('p', { class: 'muted small' }, 'Cinta sobre la piel sin apretar, por la mañana. Mide siempre en el mismo sitio.'),
+        figure, Object.entries(PERIMETERS).map(measure), field('% grasa, si ya lo sabes', fat)),
       h('button', { class: 'primary', id: 'save-body' }, 'Guardar peso')),
     h('section', { class: 'block' },
       h('h3', {}, 'Tendencia'),
@@ -48,8 +114,9 @@ export async function render(root, ctx) {
            h('p', { class: 'muted small' }, 'Puntos: pesajes. Línea gruesa: media de 7 días. Línea fina: media de 14.')]
         : h('p', { class: 'muted' }, 'La tendencia aparece a partir del segundo pesaje.')),
     rows.length > 0 && h('ul', { class: 'list', id: 'weights' }, rows.slice(-14).reverse().map((r) => row({
-      title: `${fromKg(r.weight_kg, unit)} ${unit}`, detail: `${shortDate(r.date)}${r.fat_pct ? `, ${r.fat_pct} % de grasa` : ''}`, attrs: { 'data-id': r.id, 'data-status': r._status },
+      title: `${fromKg(r.weight_kg, unit)} ${unit}`, detail: `${shortDate(r.date)}${describeFat(r)}`, attrs: { 'data-id': r.id, 'data-status': r._status },
       right: iconButton('close', 'Borrar pesaje', async () => { if (confirm('¿Borrar este pesaje?')) { await ctx.remove(r.id); ctx.render(); } }),
     }))),
   );
+  calc();
 }

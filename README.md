@@ -81,7 +81,7 @@ Tipos y rangos: `_server/src/Schema.php`. Anti-inyección: todo texto que empiec
 - **Correr:** grabación con GPS y voz por kilómetro, importación GPX/TCX, apunte a mano y plan hasta la carrera con ritmos y sesiones guiadas. En las sesiones guiadas el GPS (se puede quitar) muestra tu ritmo, avisa si vas lento o rápido y guarda el ritmo real de cada tramo.
 - **Calendario:** semana o mes, con lo hecho y lo previsto en tus días de entreno; toca un día para ver entrenos, comida y peso.
 - **En casa y HYROX:** circuitos guiados por voz, cronos EMOM, AMRAP (cuenta rondas) y Tabata, plan hasta la fecha de la carrera, objetivos por estación y simulacros.
-- **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso.
+- **Comida y peso:** calorías y macros, alimentos frecuentes, código de barras (Open Food Facts), objetivo que se ajusta a tu gasto real y tendencia del peso. Grasa corporal y gasto diario calculados solos (con cinta o, sin ella, por peso, altura, edad y sexo), con dibujo de dónde medir.
 
 ## Pruebas
 

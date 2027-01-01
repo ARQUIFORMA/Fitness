@@ -7,6 +7,7 @@ import { generateWorkout, freshMuscles } from '../plans.js';
 import { activePlan, weekSchedule, activityByDay, sessionKind, trainingDays, chosenDays, DAY_NAMES } from '../schedule.js';
 import { MUSCLES } from '../data.js';
 import { startWorkout, launch } from './workout.js';
+import { explainCalories } from './food.js';
 
 /** Próxima sesión: la de tu plan para hoy (o descanso) o, sin plan, un entreno según lo descansado. */
 function today(ctx, sets, marks, done) {
@@ -77,6 +78,7 @@ export async function render(root, ctx) {
     targets
       ? h('section', { class: 'block k-food' }, meter(kcal, targets.kcal, `${num(kcal)} kcal`), meter(eaten.reduce((s, f) => s + (f.protein_g || 0), 0), targets.protein, 'Proteína'),
         h('p', { class: 'muted small' }, `Objetivo: ${num(targets.kcal)} kcal y ${targets.protein} g de proteína.`),
+        h('button', { type: 'button', class: 'why', onclick: () => explainCalories(targets, ctx.user.profile) }, '¿Cómo se calcula?'),
         h('button', { class: 'wide', onclick: () => ctx.go('food') }, 'Apuntar comida'))
       : h('ul', { class: 'list' }, row({ kind: 'k-food', title: 'Calcula tus calorías', detail: 'Completa tus datos y registra tu peso', onclick: () => ctx.go(kg ? 'profile' : 'progress', { tab: 'weight' }) })),
   );

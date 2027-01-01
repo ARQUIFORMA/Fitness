@@ -293,6 +293,10 @@ test('grasa corporal por perímetros', () => {
   assert.equal(L.fatProblem('h', 178, 39, 85), null);
   assert.match(L.fatProblem('h', 178, 39, 54), /cintura de 54 cm no cuadra/);
   assert.match(L.fatProblem('h', 178, 39, NaN), /Rellena/);
+  const me = { sex: 'h', height_cm: 178, birth_year: 2002 };
+  assert.deepEqual(L.autoFat(me, { weight_kg: 88 }, 2027), { pct: 22.9, how: 'peso' });
+  assert.equal(L.autoFat(me, { weight_kg: 88, neck_cm: 38, waist_cm: 85 }, 2027).how, 'cinta');
+  assert.equal(L.autoFat({}, { weight_kg: 88 }, 2027), null);
 });
 
 // Puntos como los del detector, sacados de las figuras de los tutoriales.

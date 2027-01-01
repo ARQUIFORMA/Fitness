@@ -86,6 +86,20 @@ function adder(ctx, foods, meal) {
   open();
 }
 
+const ACTIVE = { sedentario: 'poca', ligero: 'ligera', moderado: 'moderada', alto: 'alta' };
+
+/** De dónde sale el objetivo de calorías, con los números de cada persona. */
+export function explainCalories(t, profile) {
+  const line = (title, detail, value) => row({ kind: 'k-food', title, detail, right: h('strong', {}, value) });
+  sheet('De dónde sale',
+    h('ul', { class: 'list', id: 'kcal-steps' },
+      line('En reposo', 'Lo que gastas solo por estar vivo, según peso, altura, edad y sexo', num(t.bmr)),
+      line('Lo que gastas al día', t.measured ? 'Medido con tu peso y la comida que apuntas' : `Reposo más tu actividad ${ACTIVE[profile.activity] ?? 'moderada'} (se cambia en Perfil)`, num(t.tdee)),
+      t.adjust !== 0 && line('Por tu objetivo', t.adjust < 0 ? 'Algo menos, para perder grasa' : 'Algo más, para ganar fuerza', `${t.adjust > 0 ? '+' : ''}${num(t.adjust)}`),
+      line('Para comer al día', `Con unos ${t.protein} g de proteína`, num(t.kcal))),
+    h('p', { class: 'muted small' }, 'No hace falta reloj. Es una estimación: los entrenos van dentro de la actividad, no se cuentan uno a uno. Con 10 días de comida apuntada y 4 pesajes en 2 o 3 semanas se corrige con lo que de verdad cambia tu peso.'));
+}
+
 export async function render(root, ctx) {
   if (ctx.params.date) { date = ctx.params.date; delete ctx.params.date; }
   date ??= localDate();
@@ -112,7 +126,8 @@ export async function render(root, ctx) {
         meter(sum(day, 'carbs_g'), targets.carbs, `Hidratos ${num(sum(day, 'carbs_g'))}/${targets.carbs}`),
         meter(sum(day, 'fat_g'), targets.fat, `Grasa ${num(sum(day, 'fat_g'))}/${targets.fat}`),
         h('p', { class: 'muted small' }, targets.measured ? `Tu gasto real estimado: ${num(targets.tdee)} kcal al día, calculado con tu peso y lo que has apuntado.`
-          : 'Estimación por fórmula. Con 10 días apuntados y varios pesajes se ajusta a tu gasto real.'))
+          : 'Estimación por fórmula. Con 10 días apuntados y varios pesajes se ajusta a tu gasto real.'),
+        h('button', { type: 'button', class: 'why', id: 'how-kcal', onclick: () => explainCalories(targets, ctx.user.profile) }, '¿Cómo se calcula?'))
       : h('section', { class: 'block' }, h('div', { class: 'stats' }, stat(num(kcal), 'kcal'), stat(num(sum(day, 'protein_g')), 'g de proteína')),
         h('p', { class: 'muted' }, 'Para darte un objetivo necesito tu sexo, año de nacimiento, altura y un pesaje.'),
         h('div', { class: 'buttons' }, h('button', { onclick: () => ctx.go('profile') }, 'Mis datos'), h('button', { onclick: () => ctx.go('progress', { tab: 'weight' }) }, 'Pesarme'))),

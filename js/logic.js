@@ -60,6 +60,21 @@ export function fatProblem(sex, height, neck, waist, hip) {
   return pct >= 3 && pct <= 60 ? null : 'Con estas medidas sale una cifra imposible. Vuelve a medir el cuello y la cintura.';
 }
 
+/** Estimación sin cinta a partir del índice de masa corporal, la edad y el sexo (Deurenberg y col., 1991). */
+export function bmiFat(sex, age, height, kg) {
+  if (!(kg > 0 && height > 0 && age >= 16) || (sex !== 'h' && sex !== 'm')) return NaN;
+  const pct = 1.2 * (kg / (height / 100) ** 2) + 0.23 * age - (sex === 'h' ? 10.8 : 0) - 5.4;
+  return pct >= 3 && pct <= 60 ? round(pct, 1) : NaN;
+}
+
+/** Grasa de un registro sin pedir nada más: con cinta si las medidas cuadran; si no, por peso y altura. */
+export function autoFat(profile, m, year = new Date().getFullYear()) {
+  const { sex, height_cm: cm, birth_year: born } = profile;
+  if (sex && cm && !fatProblem(sex, cm, m.neck_cm, m.waist_cm, m.hip_cm)) return { pct: navyFat(sex, cm, m.neck_cm, m.waist_cm, m.hip_cm), how: 'cinta' };
+  const pct = bmiFat(sex, born ? year - born : NaN, cm, m.weight_kg);
+  return Number.isNaN(pct) ? null : { pct, how: 'peso' };
+}
+
 /** % de grasa por perímetros (método de la Marina de EE. UU., Hodgdon y Beckett), medidas en cm. */
 export function navyFat(sex, height, neck, waist, hip) {
   const girth = sex === 'm' ? waist + hip - neck : waist - neck;
@@ -341,5 +356,8 @@ export function nutritionTargets(profile, kg, measured = null, year = new Date()
   const kcal = Math.round((tdee + (GOAL_KCAL[goal] ?? 0)) / 10) * 10;
   const protein = Math.round(kg * (goal === 'recomposicion' ? 2 : 1.8));
   const fat = Math.round(kg * 0.9);
-  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), tdee: Math.round(tdee), measured: measured !== null };
+  return {
+    kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), tdee: Math.round(tdee), measured: measured !== null,
+    bmr: Math.round(bmr), adjust: GOAL_KCAL[goal] ?? 0,
+  };
 }

@@ -28,6 +28,7 @@ export const SOURCES = {
   cadencia: ['Heiderscheit y col., Med Sci Sports Exerc, 2011', `${PM}20581720/`, 'Subir la cadencia entre un 5 y un 10 % reduce lo que absorben rodilla y cadera en cada paso.'],
   rotula: ['Lenhart y col., Med Sci Sports Exerc, 2014', `${PM}23917470/`, 'Con un 10 % más de cadencia, la fuerza sobre la rótula bajó alrededor de un 14 %.'],
   grasa: ['Hodgdon y Beckett, Naval Health Research Center, 1984', 'https://apps.dtic.mil/sti/tr/pdf/ADA143890.pdf', 'Ecuaciones de la Marina de EE. UU. para estimar la grasa con perímetros y altura. Dan una cifra orientativa.'],
+  grasaPeso: ['Deurenberg y col., Br J Nutr, 1991', `${PM}2043597/`, 'Estima la grasa de un adulto con su índice de masa corporal, edad y sexo, con un error típico de unos 4 puntos.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 
