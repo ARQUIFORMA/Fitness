@@ -49,7 +49,7 @@ export async function restoreBackup(store, records) {
 }
 
 const WORDS = [[['sessions', 'runs'], 'entreno', 'entrenos'], [['sets'], 'serie', 'series'], [['marks'], 'marca', 'marcas'], [['body'], 'pesaje', 'pesajes'],
-  [['foods'], 'comida', 'comidas'], [['routines'], 'rutina', 'rutinas'], [['checks'], 'aviso de molestias', 'avisos de molestias']];
+  [['foods'], 'comida', 'comidas'], [['routines'], 'rutina', 'rutinas'], [['checks'], 'apunte del día', 'apuntes del día']];
 
 /** Lo que trae una copia, en palabras: «3 entrenos, 24 series y 1 marca». Vacío si no trae nada a la vista. */
 export function describe(records) {

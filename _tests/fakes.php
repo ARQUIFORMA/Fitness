@@ -137,6 +137,6 @@ function test_config(string $dir, string $origin): array
     }
     return [
         'origin' => $origin, 'google_client_id' => 'test-client', 'spreadsheet_id' => 'sheet',
-        'allowed_emails' => ['javi@example.com', 'amigo@example.com', 'ana@example.com'], 'secret' => 'test-secret', 'data_dir' => $dir,
+        'allowed_emails' => ['javi@example.com', 'amigo@example.com', 'ana@example.com', 'luis@example.com'], 'secret' => 'test-secret', 'data_dir' => $dir,
     ];
 }

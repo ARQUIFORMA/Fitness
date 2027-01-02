@@ -340,3 +340,15 @@ button.howq, span.howq { flex: none; display: inline-grid; place-items: center; 
 .explained li small { display: block; line-height: 1.35; }
 .planchart small.mins { min-height: 0; font-size: 11px; }
 button.wide + button.wide, button.primary + button.wide { margin-top: 8px; }
+
+.steps { display: flex; gap: 8px; margin-top: 10px; }
+.steps input { flex: 1; min-width: 0; }
+.steps button { flex: none; }
+.stepbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+.stepbars div { text-align: center; }
+.stepbars span { display: flex; align-items: flex-end; height: 48px; }
+.stepbars i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--line); }
+.stepbars i.met { background: var(--green); }
+#daily-card .meter { grid-template-columns: 1fr; gap: 4px; }
+#daily-card details { margin-top: 8px; }
+#run-impact h3 { margin-top: 12px; }

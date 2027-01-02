@@ -117,6 +117,8 @@ const NEEDS = { fuerza: 'strength', circuito: 'circuit', estaciones: 'circuit', 
 const FITS = { gym: ['strength', 'circuit'], home: ['circuit', 'strength'], hyrox: ['circuit', 'cardio', 'strength'], run: ['cardio'] };
 /** Una salida muy corta (menos de 15 min y de 2 km) no da por hecha una sesión. */
 const counts = (a) => a.kind !== 'run' || a.seconds === undefined || a.seconds >= 900 || a.meters >= 2000;
+/** Andar por tu cuenta no da por hecho un rodaje: solo una caminata del plan (o la guiada desde él). */
+const fits = (a, s) => a.sport !== 'walk' || a.via === 'guided' || s.sport === 'walk';
 
 /**
  * Qué sesiones de la semana ya están hechas. Cada actividad cuenta solo para una sesión de su tipo:
@@ -132,7 +134,7 @@ export function matchWeek(sessions, dates, done) {
       if (!counts(a)) continue;
       let i = pending.findIndex((s) => s.title && s.title === a.title);
       for (const kind of i < 0 ? (a.kind ? FITS[a.kind] ?? [] : [null]) : []) {
-        i = pending.findIndex((s) => !kind || !NEEDS[s.type] || NEEDS[s.type] === kind);
+        i = pending.findIndex((s) => (!kind || !NEEDS[s.type] || NEEDS[s.type] === kind) && fits(a, s));
         if (i >= 0) break;
       }
       if (i < 0) continue;
@@ -184,7 +186,7 @@ export function activityByDay(sessions, runs, sets) {
     out.get(date).push({ at, ...item });
   };
   for (const s of sessions) push(s.started_at_utc, { kind: s.kind, title: s.title, seconds: s.duration_s, series: working(sets.filter((x) => x.session_id === s.id)).length });
-  for (const r of runs) push(r.started_at_utc, { kind: 'run', sport: r.type, title: r.title, seconds: r.duration_s, meters: r.distance_m });
+  for (const r of runs) push(r.started_at_utc, { kind: 'run', sport: r.type, via: r.via, title: r.title, seconds: r.duration_s, meters: r.distance_m });
   for (const list of out.values()) list.sort((a, b) => a.at.localeCompare(b.at));
   return out;
 }

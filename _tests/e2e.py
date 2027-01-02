@@ -320,7 +320,12 @@ try:
         page.fill("#run-km", "5"); page.fill("#run-time", "27:30")
         page.click("#save-run")
         expect(page.locator("#runs li")).to_have_count(1)
+        expect(page.locator("#run-impact")).to_contain_text("La próxima, hasta 5,5 km")  # primera carrera: 10 % más
+        shot(page, "62-como-encaja")
+        page.click("#sheet [aria-label=Cerrar]")
         tab(page, "go")
+        expect(page.locator("#free-run")).to_contain_text("Hasta 5,5 km")
+        shot(page, "63-correr-tope", full=True)
         page.set_input_files("#import-file", files=[{"name": "salida.gpx", "mimeType": "application/gpx+xml", "buffer": gpx().encode()}])
         expect(page.locator("#sheet svg.route")).to_be_visible()
         shot(page, "09-actividad")
@@ -1185,6 +1190,46 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         expect(section).to_be_visible()
         step("tocar un ejercicio enseña su ficha con figura, sin salir del entreno")
         assert not ana.errors, ana.errors
+
+        # Día de descanso: alguien nuevo que no ha elegido entrenar hoy.
+        luis_ctx, luis = open_app(browser, "luis@example.com")
+        consent(luis)
+        week = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+        luis.click("#open-calendar")
+        now = datetime.date.today().weekday()
+        today_chip = luis.locator(f".chips.days [aria-label={week[now]}]")
+        expect(today_chip).to_be_visible()
+        if today_chip.get_attribute("aria-pressed") != "true":  # hoy fuera: se cambia el de mañana
+            today_chip = luis.locator(f".chips.days [aria-label={week[(now + 1) % 7]}]")
+        today_chip.click()
+        row_when(luis, "Users_Meta", lambda r: r.get("email") == "luis@example.com" and str(r.get("weekdays")) != "")
+        nav(luis, "home")
+        card = luis.locator("#daily-card")
+        expect(card).to_contain_text("Descanso activo")
+        expect(card).to_contain_text("0 de 7000 pasos")
+        luis.fill("#steps-input", "abc"); luis.click("#save-steps")
+        expect(luis.locator("#toast")).to_contain_text("Escribe los pasos")
+        luis.fill("#steps-input", "7.400"); luis.click("#save-steps")
+        expect(card).to_contain_text("meta cumplida")
+        expect(card).to_contain_text("en 1 de los últimos 7 días")
+        luis.fill("#steps-input", "7600"); luis.click("#save-steps")  # se corrige el mismo apunte
+        expect(card).to_contain_text("7600 pasos")
+        luis.click("#daily-card summary")
+        expect(card).to_contain_text("Actividad: 0 de 150 min")
+        shot(luis, "64-descanso", full=True)
+        luis.click("#mobility")
+        expect(luis.locator("#step")).to_contain_text("Gato y camello")
+        luis.click("#play")
+        luis.evaluate("() => { const real = Date.now.bind(Date); Date.now = () => real() + 15 * 60e3; }")  # pasan los 10 minutos
+        expect(luis.locator("main h2")).to_have_text("Movilidad hecha")
+        luis.click("#mobility-back")
+        expect(luis.locator("#mobility-done")).to_be_visible()
+        synced(luis)
+        days = [r for r in rows("Readiness_Logs") if r.get("steps")]
+        assert len(days) == 1 and days[0]["steps"] == 7600 and days[0]["mobility_min"] >= 1, days
+        assert not [r for r in rows("Sessions") if r.get("title") == "Movilidad"], "la movilidad no cuenta como entreno"
+        assert not luis.errors, luis.errors
+        step("día de descanso: pasos con su meta, movilidad guiada apuntada y sin contar como entreno")
 
         for p in (page, other):
             assert not p.errors, p.errors

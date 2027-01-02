@@ -53,11 +53,15 @@ export const SOURCES = {
     'Prueba de acceso a los SEAL. Mínimos: nadar 457 m en 12:30, 50 flexiones y 50 abdominales en 2 minutos, 10 dominadas y 2,4 km en 10:30.'],
   sealCompetitivo: ['Military.com, prueba de los Navy SEAL', 'https://www.military.com/military-fitness/navy-special-operations/navy-seal-fitness-test',
     'Llama competitivo a nadar en 8:00, hacer de 80 a 100 flexiones y abdominales, de 15 a 20 dominadas y correr en 9 a 10 minutos.'],
+  pasos: ['Ding y col., Lancet Public Health, 2025', `${PM}40713949/`, 'Comparado con 2000 pasos al día, 7000 se asociaron a un 47 % menos de mortalidad. Por encima, la ventaja extra es pequeña en casi todo.'],
+  pico: ['Frandsen y col., Br J Sports Med, 2025', `${PMC}PMC12421110/`, 'En 5.200 corredores, una sola salida más de un 10 % más larga que la más larga de los 30 días anteriores se asoció a más lesiones por sobrecarga.'],
+  concurrente: ['Schumann y col., Sports Medicine, 2022', `${PM}34757594/`, 'Sumar carrera o bici a las pesas no frena la fuerza máxima ni el músculo. La potencia puede mejorar menos, sobre todo si van en la misma sesión.'],
   proteina: ['Morton y col., Br J Sports Med, 2018', `${PM}28698222/`, 'Por encima de unos 1,6 g de proteína por kg al día no se vio más ganancia de masa.'],
 };
 
 const OTHERS = ['Máximo estimado: fórmula de Epley.', 'Ritmos y predicciones de carrera: fórmula de Riegel.', 'Calorías de partida: ecuación de Mifflin-St Jeor.',
-  'Porcentajes por semana, ejercicios y segundos del calentamiento y reparto de sesiones: criterio habitual de entrenadores, no salen de un ensayo.'];
+  'Porcentajes por semana, ejercicios y segundos del calentamiento y reparto de sesiones: criterio habitual de entrenadores, no salen de un ensayo.',
+  'Subir los pasos de mil en mil y la rutina de movilidad de los días de descanso: criterio de entrenador.'];
 
 function list(ids) {
   return h('ul', { class: 'list' }, ids.map((id) => {

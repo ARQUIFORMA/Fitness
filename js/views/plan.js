@@ -212,7 +212,7 @@ export async function render(root, ctx) {
       !starter && week.focus && ` Fase: ${week.focus.toLowerCase()}.`),
     week.list.map(card),
     free.length > 0 && h('section', { class: 'block', id: 'plan-rest' }, h('h3', {}, 'Días sin entreno'), h('p', {}, `${capital(free.join(', '))}.`),
-      h('p', { class: 'muted small' }, `El músculo se adapta descansando. Si te apetece moverte, camina.${loose ? ' Lo pendiente puedes hacerlo cualquiera de estos días.' : ''}`)),
+      h('p', { class: 'muted small' }, `El músculo se adapta descansando. Muévete suave: tus pasos y la movilidad están en Hoy.${loose ? ' Lo pendiente puedes hacerlo cualquiera de estos días.' : ''}`)),
     heading('Cómo vas'),
     charts.length
       ? charts.map((x) => h('section', { class: 'block', 'data-progress': x.name }, h('h3', {}, x.name),

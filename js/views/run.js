@@ -1,11 +1,15 @@
 // Correr: grabar con GPS, apuntar, importar GPX/TCX, plan con voz y actividades.
 import { add, h, field, options, toast, sheet, closeSheet, segmented, heading, row, empty, stat, icon, speak, unlockAudio, keepAwake, flash, share, shortDate, num, svg } from '../ui.js';
-import { trackStats, gpsAccept, parseNum, parseTime, fmtTime, localDate } from '../logic.js';
+import { trackStats, gpsAccept, parseNum, parseTime, fmtTime, localDate, weekDays } from '../logic.js';
 import { runPlan, RUN_GOALS } from '../plans.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
 import { markForm } from './mark.js';
 import { warmup, warmCard } from './warm.js';
+import { why } from '../science.js';
+import { runCap, runImpact, coveredBy } from '../daily.js';
+import { activePlan } from '../schedule.js';
+import { parseLimits } from '../adapt.js';
 
 const TYPES = { run: 'Carrera', treadmill: 'Cinta', walk: 'Caminata', bike: 'Bici', swim: 'Natación', other: 'Otro' };
 const GOALS = { '5k': '5 km', '10k': '10 km', '21k': 'Media maratón', '42k': 'Maratón' };
@@ -162,7 +166,37 @@ function route(track) {
     svg('polyline', { points: xs.map((x, i) => `${((x - x0) / size) * 100},${((ys[i] - y0) / size) * 100}`).join(' ') }));
 }
 
-export function detail(ctx, run) {
+const LEG = /^(rodilla|cadera|tobillo)/;
+
+/** Qué supone esta actividad para el plan y para la siguiente salida. */
+async function fit(ctx, run) {
+  const [sessions, runs, sets, marks, checks] = await Promise.all(['sessions', 'runs', 'sets', 'marks', 'checks'].map((t) => ctx.list(t)));
+  const p = ctx.user.profile ?? {};
+  const today = localDate();
+  const plan = activePlan({ profile: p, marks, sets, checks, today });
+  const thisWeek = weekDays(today).includes(localDate(run.started_at_utc));
+  const covered = coveredBy(run, { plan, sessions, runs, sets, today });
+  const impact = runImpact(run, runs);
+  const lines = [];
+  if (covered) lines.push(`Cuenta como «${covered.title}» de tu plan: esta semana no tienes que repetirlo.`);
+  else if (plan && thisWeek) lines.push('Va como extra: tu plan no se mueve y la fuerza se hace igual.');
+  if (impact) {
+    const next = km(impact.next);
+    lines.push(impact.first ? `Es tu primera carrera en 30 días. La próxima, hasta ${next} km.`
+      : impact.spike ? `Ojo: un ${impact.over} % más larga que tu salida más larga del mes (${km(impact.longest)} km). La próxima, corta y suave: ${next} km como mucho.`
+        : `Bien medida: tu salida más larga del mes era de ${km(impact.longest)} km. La próxima, hasta ${next} km.`);
+    if (parseLimits(p.limits).some((l) => LEG.test(l.area))) lines.push('Por tu historial en la pierna: si mañana molesta más de lo normal, la próxima más corta.');
+    const hasStrength = plan?.sessions.some((s) => s.type === 'fuerza' || s.type === 'circuito');
+    if (!covered && hasStrength && ['hyrox', 'atleta'].includes(p.goal) && localDate(run.started_at_utc) === today) {
+      lines.push('Si hoy también te toca fuerza de piernas, deja unas horas entre las dos.');
+    }
+  }
+  if (!lines.length) return null;
+  return h('div', { id: 'run-impact' }, h('h3', {}, 'Cómo encaja'), lines.map((t) => h('p', {}, t)), why(['pico', 'concurrente'], null));
+}
+
+export async function detail(ctx, run) {
+  const impact = await fit(ctx, run);
   const splits = String(run.splits ?? '').split(',').filter(Boolean);
   const summary = `${TYPES[run.type]}: ${km(run.distance_m)} km en ${fmtTime(run.duration_s * 1000)}${run.distance_m > 100 ? ` (${pace(run.distance_m, run.duration_s)} /km)` : ''}.`;
   sheet(`${TYPES[run.type]}, ${shortDate(run.started_at_utc)}`,
@@ -171,6 +205,7 @@ export function detail(ctx, run) {
       run.elevation_m > 0 && stat(num(run.elevation_m), 'm de desnivel'), run.hr_avg && stat(String(run.hr_avg), `pulso medio (máx. ${run.hr_max})`)),
     splits.length > 0 && h('table', {}, h('tr', {}, h('th', {}, 'Km'), h('th', {}, 'Tiempo')), splits.map((s, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, fmtTime(Number(s) * 1000))))),
     run.notes && h('p', { class: 'muted' }, run.notes),
+    impact,
     h('div', { class: 'buttons' },
       h('button', { onclick: () => share(summary) }, 'Compartir'),
       h('button', { class: 'danger', onclick: async () => { if (confirm('¿Borrar esta actividad?')) { await ctx.remove(run.id); closeSheet(); ctx.render(); } } }, 'Borrar')));
@@ -191,8 +226,8 @@ function manual(ctx) {
       if (!(seconds > 0 && seconds <= 172800)) return toast('Escribe el tiempo como mm:ss o h:mm:ss');
       if (pulse !== null && !(pulse >= 30 && pulse <= 250)) return toast('Revisa el pulso');
       const at = date.value === localDate() ? new Date() : new Date(`${date.value}T12:00`);
-      await ctx.save('runs', { type: type.value, title: TYPES[type.value], started_at_utc: at.toISOString(), duration_s: seconds, distance_m: meters, via: 'manual', ...(pulse && { hr_avg: Math.round(pulse), hr_max: Math.round(pulse) }) });
-      closeSheet(); tab = 'log'; ctx.render();
+      const saved = await ctx.save('runs', { type: type.value, title: TYPES[type.value], started_at_utc: at.toISOString(), duration_s: seconds, distance_m: meters, via: 'manual', ...(pulse && { hr_avg: Math.round(pulse), hr_max: Math.round(pulse) }) });
+      closeSheet(); tab = 'log'; await ctx.render(); detail(ctx, saved);
     } }, 'Guardar'));
 }
 
@@ -200,6 +235,7 @@ async function go(root, ctx) {
   const saved = ctx.load('gps');
   const warm = !saved && warmup(ctx, { type: 'suave', title: 'Correr' }, await ctx.list('checks'));
   const type = h('select', { id: 'gps-type', 'aria-label': 'Tipo de actividad' }, options([['run', 'Carrera'], ['walk', 'Caminata'], ['bike', 'Bici']]));
+  const cap = runCap(await ctx.list('runs'));
   const file = h('input', { type: 'file', id: 'import-file', accept: '.gpx,.tcx,application/gpx+xml', hidden: true, onchange: () => importFile(ctx, file.files[0]) });
   add(root, 
     saved && h('section', { class: 'block tagged k-run' }, h('h3', {}, 'Tienes una grabación sin terminar'),
@@ -208,6 +244,10 @@ async function go(root, ctx) {
     h('section', { class: 'block' }, field('Actividad', type),
       h('button', { class: 'primary huge k-run', id: 'record', onclick: () => record(ctx, null, type.value) }, 'Grabar'),
       h('p', { class: 'muted small' }, 'Usa el GPS del móvil y te canta cada kilómetro. Deja la pantalla encendida: al bloquear el iPhone, la web deja de recibir la posición.')),
+    h('section', { class: 'block', id: 'free-run' }, h('h3', {}, 'Si hoy corres por libre'),
+      h('p', {}, cap ? [h('strong', {}, `Hasta ${km(cap.cap)} km. `), `Tu salida más larga de los últimos 30 días fue de ${km(cap.longest)} km: pasar de un 10 % más de golpe sube el riesgo de lesión.`]
+        : 'Sin carreras en los últimos 30 días: empieza corto y suave, pudiendo hablar.'),
+      why(['pico', 'concurrente'], 'Si te queda un rodaje o series esta semana, tu salida los da por hechos. Si no, va como extra: no se mueve nada y la fuerza se hace igual.', '¿Cómo afecta a mi plan?')),
     h('ul', { class: 'list' },
       row({ kind: 'k-run', title: 'Apuntar a mano', detail: 'Cinta, natación o lo que ya hiciste', onclick: () => manual(ctx), attrs: { id: 'manual-run' } }),
       row({ kind: 'k-run', title: 'Importar GPX o TCX', detail: 'De Strava, Garmin u otro reloj', onclick: () => file.click() })),

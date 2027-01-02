@@ -18,6 +18,7 @@ import * as Y from '../js/plyo.js';
 import * as AD from '../js/adjust.js';
 import { parseBackup, restoreBackup, describe } from '../js/backup.js';
 import { warmupFor } from '../js/warmup.js';
+import * as D from '../js/daily.js';
 import { standing, current } from '../js/levels.js';
 import { howto, findExercise } from '../js/howto.js';
 import { FIGURES } from '../js/poses.js';
@@ -811,4 +812,83 @@ test('plan completo: 5 semanas tras el test, 4 sin él y hasta la fecha en HYROX
   assert.equal(hyrox.weeks.length, 10);
   assert.equal(hyrox.weeks.at(-1).focus, 'Descarga');
   assert.equal(sch.planBlock({ profile: {}, today }), null);
+});
+
+const at = (date, hour = 18) => new Date(`${date}T${hour}:00:00`).toISOString();
+const run = (id, date, meters, extra = {}) => ({ id, type: 'run', title: 'Carrera', started_at_utc: at(date), duration_s: Math.round(meters / 2.8), distance_m: meters, ...extra });
+
+test('pasos: la meta parte de 7.000, sube poco a poco y con dolor no hay', () => {
+  const day = (date, steps, updated = '1') => ({ date, steps, updated_at_utc: updated });
+  const today = '2027-01-02';
+  assert.deepEqual(D.stepsGoal([], { today }), { goal: 7000, average: null });
+  assert.equal(D.stepsGoal([day('2027-01-01', 3800)], { today }).goal, 5000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 300)], { today }).goal, 3000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 6500)], { today }).goal, 7000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 8200)], { today }).goal, 9000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 14000)], { today }).goal, 10000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 14000)], { today, careful: true }).goal, 7000);
+  assert.equal(D.stepsGoal([day('2027-01-01', 9000)], { today, sore: true }).goal, null);
+  // Lo de hoy no cuenta para la media y manda lo último que se escribió.
+  const rows = [day('2027-01-02', 100), day('2027-01-01', 2000, '1'), day('2027-01-01', 9000, '2'), { date: '2027-01-01', pain: 3, area: 'rodilla' }];
+  assert.equal(D.stepsGoal(rows, { today }).average, 9000);
+  assert.equal(D.stepsByDay(rows).get('2027-01-01'), 9000);
+  assert.deepEqual(D.lastSteps(rows, today).map((d) => d.steps), [null, null, null, null, null, 9000, 100]);
+});
+
+test('semana según la OMS: minutos de actividad y días de fuerza', () => {
+  const today = '2027-01-02';
+  const got = D.weekActivity({
+    today,
+    runs: [run('a', '2026-12-29', 5000, { duration_s: 1800 }), run('old', '2026-12-20', 5000, { duration_s: 1800 })],
+    sessions: [{ kind: 'home', started_at_utc: at('2026-12-30'), duration_s: 900 }, { kind: 'gym', started_at_utc: at('2026-12-31'), duration_s: 3600 }],
+    sets: [{ done_at_utc: at('2026-12-31'), reps: 8, weight_kg: 40 }, { done_at_utc: at('2026-12-31', 19), reps: 8, weight_kg: 40 }, { done_at_utc: at('2027-01-01'), warmup: 1 }],
+  });
+  assert.deepEqual(got, { minutes: 45, strength: 1 });
+});
+
+test('correr por libre: tope del 10 %, saltos de distancia y primera salida', () => {
+  const runs = [run('a', '2026-12-20', 5000), run('b', '2026-12-28', 4000), run('old', '2026-11-01', 20000), run('w', '2026-12-30', 12000, { type: 'walk' })];
+  assert.deepEqual(D.runCap(runs, at('2027-01-02')), { longest: 5000, cap: 5500 });
+  assert.equal(D.runCap([], at('2027-01-02')), null);
+  const ok = D.runImpact(run('n', '2027-01-02', 5500), runs);
+  assert.deepEqual([ok.spike, ok.first, ok.next], [false, false, 6000]);
+  const big = D.runImpact(run('n', '2027-01-02', 7000), [...runs, run('n', '2027-01-02', 7000)]);
+  assert.deepEqual([big.spike, big.over, big.longest, big.next], [true, 40, 5000, 5000]);
+  assert.deepEqual([D.runImpact(run('n', '2027-01-02', 3000), []).first, D.runImpact(run('n', '2027-01-02', 3000), []).next], [true, 3300]);
+  assert.equal(D.runImpact(run('s', '2027-01-02', 1000, { type: 'swim' }), runs), null);
+});
+
+test('una salida por libre cubre el rodaje pendiente; si no hay, es extra y la fuerza no se toca', () => {
+  const plan = { sessions: [{ type: 'fuerza', title: 'Fuerza A' }, { type: 'suave', title: 'Rodaje suave' }] };
+  const today = '2027-01-02';
+  const free = run('n', today, 5000);
+  const got = D.coveredBy(free, { plan, sessions: [], runs: [free], sets: [], today });
+  assert.equal(got.title, 'Rodaje suave');
+  const before = run('p', '2026-12-29', 5000);
+  assert.equal(D.coveredBy(free, { plan, sessions: [], runs: [before, free], sets: [], today }), null);
+  assert.equal(D.coveredBy(run('x', '2026-12-01', 5000), { plan, sessions: [], runs: [], sets: [], today }), null);
+  assert.equal(D.coveredBy(free, { plan: null, sessions: [], runs: [free], sets: [], today }), null);
+});
+
+test('movilidad de descanso: unos 10 minutos, con ficha cada paso y adaptada al dolor', () => {
+  const steps = D.mobilitySteps();
+  const minutes = steps.reduce((s, x) => s + x.seconds, 0) / 60;
+  assert.ok(minutes >= 8 && minutes <= 12, String(minutes));
+  const knee = D.mobilitySteps([{ area: 'rodilla', status: 'dolor' }]);
+  assert.ok(!knee.some((s) => /Equilibrio|Sentadillas/.test(s.label)));
+  assert.ok(D.mobilitySteps([{ area: 'rodilla', status: 'operada' }]).some((s) => /Equilibrio/.test(s.label)));
+  assert.ok(D.mobilitySteps([{ area: 'tobillo', status: 'dolor' }]).every((s) => !/tobillo/.test(s.label)));
+  for (const s of [...steps, ...knee]) assert.ok(findExercise(s.label), `sin ficha: ${s.label}`);
+});
+
+test('andar por tu cuenta no da por hecho un rodaje; sí una caminata del plan', () => {
+  const dates = ['2027-01-04'];
+  const walk = (via) => new Map([['2027-01-04', [{ kind: 'run', sport: 'walk', via, title: 'Caminata', seconds: 2400, meters: 3500 }]]]);
+  const sessions = [{ type: 'suave', title: 'Rodaje suave' }, { type: 'suave', title: 'Caminata rápida', sport: 'walk' }];
+  const left = (done) => sch.matchWeek(sessions, dates, done).pending.map((s) => s.title);
+  assert.deepEqual(left(walk('gps')), ['Rodaje suave']);
+  assert.deepEqual(left(walk('manual')), ['Rodaje suave']);
+  assert.deepEqual(left(walk('guided')), ['Caminata rápida']);
+  const day = sch.activityByDay([], [{ type: 'walk', via: 'manual', started_at_utc: at('2027-01-04'), duration_s: 2400, distance_m: 3500, title: 'Caminata' }], []);
+  assert.equal(sch.matchWeek([sessions[0]], dates, day).pending.length, 1);
 });

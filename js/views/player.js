@@ -7,12 +7,14 @@ import { painAsk } from './pain.js';
 import { pickExercise } from './workout.js';
 import { stepper, editor, saveRecords, badRecord } from './reps.js';
 import { warmup, warmCard, markWarm } from './warm.js';
+import { saveDay } from './daily.js';
 import { findExercise } from '../howto.js';
 import { named, showHow } from './howto.js';
 
 const isRest = (label) => /^(Descansa|Recupera|Prepárate)/.test(label);
 const minSec = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const paceText = (s) => `${minSec(s)} /km`;
+const DONE = { mobility: 'Movilidad hecha' };
 
 export async function render(root, ctx) {
   const params = ctx.params;
@@ -176,7 +178,7 @@ export async function render(root, ctx) {
 
   function paint() {
     const { i, left } = where();
-    if (i === steps.length) { closeStep(); missed(i); flash('go', params.warmup ? 'Calentamiento hecho' : 'Sesión terminada'); return finish(); }
+    if (i === steps.length) { closeStep(); missed(i); flash('go', DONE[params.warmup] ?? (params.warmup ? 'Calentamiento hecho' : 'Sesión terminada')); return finish(); }
     if (i !== current) {
       lap();
       closeStep();
@@ -223,6 +225,15 @@ export async function render(root, ctx) {
     clearInterval(tick);
     release();
     if (current < steps.length) { lap(); closeStep(); }
+    if (params.warmup === 'mobility') { // tampoco cuenta como entreno: queda apuntada en el día
+      const full = elapsed() >= total / 2 && skipped <= steps.length / 2;
+      if (full) saveDay(ctx, { mobility_min: Math.min(600, Math.round(ran() / 60)) || 1 });
+      speak(full ? 'Movilidad hecha' : 'Terminado');
+      root.replaceChildren();
+      add(root, h('section', { class: 'block center' }, h('h2', {}, full ? 'Movilidad hecha' : 'Movilidad a medias'), h('p', { class: 'muted' }, full ? 'Apuntada en tu día.' : 'Con menos de la mitad no se apunta.')),
+        h('button', { type: 'button', class: 'primary', id: 'mobility-back', onclick: () => ctx.go('home') }, 'Volver a Hoy'));
+      return;
+    }
     if (params.warmup) { // calentar no cuenta como entreno: se sigue con lo de hoy
       markWarm(ctx);
       speak('Calentamiento hecho');

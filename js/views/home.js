@@ -21,6 +21,7 @@ import { installCard } from './install.js';
 import { warmup, warmSheet } from './warm.js';
 import { recordCard } from './reps.js';
 import { explainCalories } from './food.js';
+import { dailyCard } from './daily.js';
 
 /** Próxima sesión: la de tu plan para hoy (o descanso) o, sin plan, un entreno según lo descansado. */
 function today(ctx, sets, marks, checks, done, since) {
@@ -38,7 +39,7 @@ function today(ctx, sets, marks, checks, done, since) {
     }
     if (!week.queue.length) {
       const extras = extraSessions({ profile: p, checks, today: date });
-      return { kind: 'k-home', title: 'Semana cumplida', detail: `Has hecho las ${plan.sessions.length} sesiones. Si quieres una más, que sea suave: así recuperas bien.`,
+      return { kind: 'k-home', rest: !done.has(date), title: 'Semana cumplida', detail: `Has hecho las ${plan.sessions.length} sesiones. Si quieres una más, que sea suave: así recuperas bien.`,
         week: plan, basis: extras[0].basis, extras: extras.map((x) => ({ session: prepare(ctx, x, checks, date).session, label: x.title })) };
     }
     const s = due ?? next;
@@ -59,14 +60,14 @@ function today(ctx, sets, marks, checks, done, since) {
     const also = done.has(date) ? ' Hoy ya has hecho otra cosa: esto, unas horas después o mañana.' : '';
     if (due) return { ...card, title: ready.session.title, detail: (late ? `${plan.label}. Para recuperar lo atrasado, también toca el ${week.extra.map(dayName).join(' y el ')}.` : `${plan.label}.`) + also + back };
     const when = nextDate ? `, el ${dayName(nextDate)}` : '';
-    return { ...card, title: done.has(date) ? 'Hoy ya has entrenado' : 'Hoy toca descansar', detail: `Siguiente: ${s.title}${when}`, button: done.has(date) ? 'Hacer otra' : 'Hacerla hoy', list: null };
+    return { ...card, rest: !done.has(date), title: done.has(date) ? 'Hoy ya has entrenado' : 'Hoy toca descansar', detail: `Siguiente: ${s.title}${when}`, button: done.has(date) ? 'Hacer otra' : 'Hacerla hoy', list: null };
   }
   const workout = generateWorkout({ history: sets, goal: p.goal, minutes: Number(p.session_min) || 45 });
   const muscles = freshMuscles(sets).slice(0, 3).map((m) => MUSCLES[m].toLowerCase()).join(', ');
   const title = sets.length ? `Toca ${muscles}` : 'Tu primer entreno';
   const rest = chosenDays(p).length && !trainingDays(p).includes(weekDays(date).indexOf(date));
   const basis = { ids: ['acsm2026', 'volumen'], note: 'Ejercicios elegidos según lo que llevas sin trabajar estos días.' };
-  return { kind: 'k-gym', basis, title: rest ? 'Hoy toca descansar' : title, detail: rest ? 'Si te apetece, hay un entreno preparado' : `${workout.length} ejercicios elegidos según lo que tienes descansado`,
+  return { kind: 'k-gym', basis, rest: rest && !done.has(date), title: rest ? 'Hoy toca descansar' : title, detail: rest ? 'Si te apetece, hay un entreno preparado' : `${workout.length} ejercicios elegidos según lo que tienes descansado`,
     go: () => startWorkout(ctx, sets.length ? 'Entreno del día' : 'Primer entreno', workout, basis), shown: { title: 'Entreno', items: workout } };
 }
 
@@ -168,6 +169,7 @@ export async function render(root, ctx) {
         ctx.keep('today', { date: now, easy: true });
         ctx.render();
       } }, 'Ya estoy mejor')),
+    !plan.sick && dailyCard(ctx, { rest: Boolean(plan.rest), sessions, runs, sets, checks }),
     goalCard(ctx, plan.week, { sessions, runs, sets, body, marks, checks }),
     challenge.length > 0 && [heading('Supera la semana pasada'), h('section', { class: 'block k-hyrox', id: 'challenge' }, challenge.map((c) => [
       meter(c.now, c.last, c.name),

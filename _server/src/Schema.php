@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Esquema único: define columnas de la hoja y validación de entrada. */
 final class Schema
 {
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     public const COMMON = ['id', 'user_id', 'created_at_utc', 'updated_at_utc', 'synced_at_utc', 'source', 'external_id', 'schema_version', 'deleted'];
 
@@ -92,6 +92,8 @@ final class Schema
         'checks' => [
             'date' => ['date', null, null, true], 'sleep' => ['int', 1, 3], 'energy' => ['int', 1, 3],
             'soreness' => ['int', 1, 3], 'pain' => ['int', 0, 10], 'area' => ['str', 30], 'note' => ['str', 200],
+            // Pasos del día y minutos de movilidad en un día de descanso.
+            'steps' => ['int', 0, 100000], 'mobility_min' => ['int', 0, 600],
         ],
         'audit' => ['action' => ['str', 30], 'result' => ['str', 30], 'ip_hash' => ['str', 32]],
     ];
