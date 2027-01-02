@@ -7,7 +7,8 @@ import { why } from '../science.js';
 import { painAsk } from './pain.js';
 import { doneList, weekChallenge, amount } from '../stats.js';
 import { warmupSets } from '../marks.js';
-import { guideFor } from '../guides.js';
+import { findExercise } from '../howto.js';
+import { named, showHow, howButton } from './howto.js';
 import { warmup, warmCard } from './warm.js';
 
 const unitOf = (ctx) => ctx.user.profile?.unit || 'kg';
@@ -128,7 +129,12 @@ export async function pickExercise(ctx, onPick, { title = 'Añadir ejercicio', l
     const exact = [...all.map((e) => e.name), ...chosen].some((n) => plainText(n) === q);
     list.replaceChildren(h('ul', { class: 'list' },
       q && !exact && row({ title: `Crear «${typed}»`, onclick: () => { search.value = ''; choose(typed.slice(0, 80)); } }),
-      found.map((e) => row({ kind: chosen.has(e.name) ? 'chosen' : '', title: e.name, detail: MUSCLES[e.muscle], right: icon(chosen.has(e.name) ? 'check' : 'plus'), onclick: () => choose(e.name) }))));
+      found.map((e) => {
+        const line = row({ kind: chosen.has(e.name) ? 'chosen' : '', title: e.name, detail: MUSCLES[e.muscle], right: icon(chosen.has(e.name) ? 'check' : 'plus'), onclick: () => choose(e.name) });
+        const how = howButton(ctx, e.name);
+        if (how) { line.classList.add('with-how'); line.append(how); }
+        return line;
+      })));
     picked.replaceChildren(...[...chosen].map((n) => h('button', { type: 'button', 'aria-pressed': 'true', 'aria-label': `Quitar ${n}`, onclick: () => choose(n) }, `${n} ×`)));
     done.hidden = !chosen.size;
     done.textContent = `Añadir ${chosen.size} ${chosen.size === 1 ? 'ejercicio' : 'ejercicios'}`;
@@ -360,9 +366,8 @@ export async function render(root, ctx) {
     const next = state.items[i + 1];
     const joined = Boolean(item.superset) && next?.superset === item.superset;
     const move = (by) => { state.items.splice(i, 1); state.items.splice(i + by, 0, item); redraw(); };
-    const guide = guideFor(item.exercise);
     sheet(item.exercise,
-      guide && h('button', { class: 'wide', id: 'how-to', onclick: () => ctx.go('guide', { id: guide.id }) }, 'Ver cómo hacerlo'),
+      findExercise(item.exercise) && h('button', { type: 'button', class: 'wide', id: 'how-to', onclick: () => showHow(ctx, item.exercise) }, 'Ver cómo hacerlo'),
       pending(item).length > 0 && h('div', { class: 'buttons' },
         h('button', { id: 'swap-exercise', onclick: () => askReason('¿Por qué lo cambias?', (reason) => pickExercise(ctx, (name) => swap(item, name, reason), { title: 'Cambiar ejercicio', like: item.exercise })) }, 'Cambiar por otro'),
         h('button', { id: 'skip-exercise', onclick: () => askReason('¿Por qué lo saltas?', (reason) => skipRest(item, reason)) }, 'Saltar ejercicio')),
@@ -391,7 +396,7 @@ export async function render(root, ctx) {
     const next = advice(last, unit);
     let number = 0;
     return h('section', { class: 'block ex k-gym', 'data-exercise': item.exercise },
-      h('div', { class: 'ex-head' }, h('h3', {}, item.exercise), item.superset && h('small', {}, 'Superserie'), iconButton('dots', `Opciones de ${item.exercise}`, () => menu(item))),
+      h('div', { class: 'ex-head' }, h('h3', {}, named(ctx, item.exercise)), item.superset && h('small', {}, 'Superserie'), iconButton('dots', `Opciones de ${item.exercise}`, () => menu(item))),
       item.tip && h('p', { class: 'small tip' }, item.tip),
       next && h('p', { class: 'muted small' }, next.reps ? `${next.why}. Objetivo ${next.weight ? `${next.weight} ${unit} × ` : ''}${next.reps}.` : `${next.why}.`),
       h('div', { class: 'set titles' }, h('span', {}, ''), h('span', {}, 'Anterior'), h('span', {}, unit), h('span', {}, TIMED.has(item.exercise) ? 'Seg' : 'Reps'), h('span', {}, 'Hecha')),

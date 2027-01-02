@@ -4,6 +4,7 @@ import { localDate } from '../logic.js';
 import { TIMED, CIRCUITS } from '../data.js';
 import { adaptMove, currentLimits } from '../adapt.js';
 import { pickExercise } from './workout.js';
+import { named } from './howto.js';
 
 const DISMISSED = 'fitness.noreps';
 const unitName = (exercise) => (TIMED.has(exercise) ? 'Segundos' : 'Repeticiones');
@@ -30,7 +31,7 @@ export function editor(ctx, records) {
     const groups = new Map();
     for (const r of records) groups.set(r.exercise, [...(groups.get(r.exercise) ?? []), r]);
     box.replaceChildren(...[...groups].map(([exercise, list]) => h('section', { class: 'block', 'data-record': exercise },
-      h('div', { class: 'title-row' }, h('h3', {}, exercise), h('button', { type: 'button', onclick: () => change(exercise, list) }, 'Cambiar')),
+      h('div', { class: 'title-row' }, h('h3', {}, named(ctx, exercise)), h('button', { type: 'button', onclick: () => change(exercise, list) }, 'Cambiar')),
       h('p', { class: 'muted small' }, list.length > 1 ? `${unitName(exercise)} en cada ronda` : unitName(exercise)),
       h('div', { class: 'rounds' }, list.map((r, i) => {
         const input = numeric({ value: r.value, 'aria-label': `${exercise}, ronda ${i + 1}`, oninput: () => { r.value = input.value.trim(); } });

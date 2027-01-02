@@ -8,6 +8,7 @@ import { AREAS, adaptItems, currentLimits } from '../adapt.js';
 import { applyEdit, applyVariant, editFor, editKey, writeEdit, blockKey, parseDuration, parsePlaces, asItem, minutesOf } from '../adjust.js';
 import { why } from '../science.js';
 import { launch, pickExercise } from './workout.js';
+import { named } from './howto.js';
 import { saveProfile } from './profile.js';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -124,7 +125,7 @@ export async function render(root, ctx) {
       body.replaceChildren(...draft.map((d, n) => {
         const bind = (key, input) => { input.addEventListener('input', () => { d[key] = input.value.trim(); }); return input; };
         return h('section', { class: 'block', 'data-item': d.exercise },
-          h('div', { class: 'title-row' }, h('h3', {}, d.exercise),
+          h('div', { class: 'title-row' }, h('h3', {}, named(ctx, d.exercise)),
             h('button', { type: 'button', onclick: () => pickExercise(ctx, (name) => { d.exercise = name; paint(); }, { title: 'Cambiar ejercicio', like: d.exercise }) }, 'Cambiar')),
           h('div', { class: 'edit-grid' },
             cell('Series', bind('sets', number(d.sets, `Series de ${d.exercise}`, { class: 'sets' }))),

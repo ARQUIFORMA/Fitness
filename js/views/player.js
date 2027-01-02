@@ -7,6 +7,8 @@ import { painAsk } from './pain.js';
 import { pickExercise } from './workout.js';
 import { stepper, editor, saveRecords, badRecord } from './reps.js';
 import { warmup, warmCard, markWarm } from './warm.js';
+import { findExercise } from '../howto.js';
+import { named, showHow } from './howto.js';
 
 const isRest = (label) => /^(Descansa|Recupera|Prepárate)/.test(label);
 const minSec = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
@@ -44,7 +46,14 @@ export async function render(root, ctx) {
     const old = steps.slice(from).find((s) => s.exercise)?.exercise;
     if (old) pickExercise(ctx, (name) => swap(from, old, name), { title: `Cambiar ${old}`, like: old });
   } }, 'Cambiar ejercicio');
-  const card = h('section', { class: `block center ${kind === 'run' ? 'k-run' : kind === 'hyrox' ? 'k-hyrox' : 'k-home'}` }, label, note, clock, pace, live, next, change);
+  const how = h('button', { type: 'button', class: 'why', id: 'step-how', hidden: true, onclick: () => showHow(ctx, how.dataset.name) }, 'Cómo se hace');
+  const pointHow = (s) => {
+    const found = findExercise(s.exercise ?? s.label);
+    how.hidden = !found;
+    how.dataset.name = found?.name ?? '';
+  };
+  pointHow(steps[0]);
+  const card = h('section', { class: `block center ${kind === 'run' ? 'k-run' : kind === 'hyrox' ? 'k-hyrox' : 'k-home'}` }, label, how, note, clock, pace, live, next, change);
 
   function show() {
     const s = steps[current];
@@ -54,6 +63,7 @@ export async function render(root, ctx) {
     next.textContent = steps[current + 1] ? `Después: ${steps[current + 1].label}` : 'Último tramo';
     change.hidden = !steps.slice(current).some((x) => x.exercise);
     change.textContent = isRest(s.label) ? 'Cambiar el siguiente' : 'Cambiar ejercicio';
+    pointHow(s);
   }
 
   /** Cambia `old` por `name` desde el tramo `from` hasta el final. */
@@ -74,7 +84,7 @@ export async function render(root, ctx) {
     const before = records.filter((r) => r !== record && r.exercise === record.exercise && r.value).at(-1)?.value ?? '';
     recBox.hidden = false;
     recBox.replaceChildren(
-      h('div', { class: 'title-row' }, h('h3', {}, record.exercise),
+      h('div', { class: 'title-row' }, h('h3', {}, named(ctx, record.exercise)),
         h('button', { type: 'button', id: 'rec-change', onclick: () => pickExercise(ctx, (name) => { swap(record.step, record.exercise, name); askAmount(record); }, { title: `Cambiar ${record.exercise}`, like: record.exercise }) }, 'Cambiar')),
       h('p', { class: 'muted small' }, TIMED.has(record.exercise) ? '¿Cuántos segundos has aguantado?' : '¿Cuántas repeticiones has hecho?'),
       stepper(record, before));

@@ -3,6 +3,7 @@ import { add, h, field, toast, chips, empty } from '../ui.js';
 import { parseNum, parseMark, localDate, REASONS } from '../logic.js';
 import { plausibleTime } from '../marks.js';
 import { warmup, warmCard } from './warm.js';
+import { named } from './howto.js';
 
 const STATES = [['done', 'Hecho'], ['partial', 'A medias'], ['skipped', 'No']];
 
@@ -33,7 +34,7 @@ export async function render(root, ctx) {
         (b.status === 'partial' || b.status === 'skipped') && chips(Object.entries(REASONS), b.reason, (r) => { b.reason = r; persist(); }, 'Motivo'));
     };
     paint();
-    return h('section', { class: 'block', 'data-block': String(i) }, h('h3', {}, b.label), b.detail && h('p', { class: 'muted' }, b.detail),
+    return h('section', { class: 'block', 'data-block': String(i) }, h('h3', {}, named(ctx, b.label)), b.detail && h('p', { class: 'muted' }, b.detail),
       b.meters && !/\d m\b/.test(b.label) && h('p', { class: 'muted' }, `${b.meters} m`),
       b.test && field(`Tiempo de los ${b.meters} m (mm:ss)`, text(b, 'seconds', { class: 'test', placeholder: '3:20' })),
       chips(STATES, b.status, (status) => { b.status = status; persist(); paint(); }, b.label), detail);

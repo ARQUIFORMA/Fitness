@@ -8,6 +8,7 @@ import { generateWorkout, freshMuscles } from '../plans.js';
 import { activePlan, weekSchedule, activityByDay, planStart, sessionKind, sickDays, trainingDays, chosenDays, daysFor, weekTargets, setWeekTarget, DAY_NAMES } from '../schedule.js';
 import { prepare, preview, todaySheet } from './adjust.js';
 import { goalCard, weekSummary } from './goal.js';
+import { named } from './howto.js';
 import { saveProfile } from './profile.js';
 import { minutesOf } from '../adjust.js';
 import { MUSCLES } from '../data.js';
@@ -154,7 +155,7 @@ export async function render(root, ctx) {
     h('section', { class: `block tagged ${plan.kind}`, id: 'today-card' }, h('h3', {}, plan.title), h('p', { class: 'muted' }, plan.detail),
       sore && h('p', { class: 'muted warn' }, 'Con dolor, se quita lo que carga esa zona. Si sigue o se hincha, al fisio.'),
       plan.list?.length > 0 && [plan.purpose && h('p', { class: 'small' }, plan.purpose),
-        h('ul', { class: 'plan-list', id: 'today-list' }, plan.list.map((x) => h('li', {}, x))),
+        h('ul', { class: 'plan-list', id: 'today-list' }, plan.list.map((x) => h('li', {}, named(ctx, x)))),
         h('p', { class: 'muted small' }, `Unos ${plan.minutes} min.`)],
       warm && h('button', { type: 'button', class: 'why', id: 'today-warmup', onclick: () => warmSheet(ctx, warm, plan.go) }, `Antes: calentamiento de ${warm.minutes} min`),
       plan.basis && why(plan.basis.ids, plan.basis.note, '¿En qué se basa?'),

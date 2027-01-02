@@ -5,6 +5,9 @@ import { figure } from '../figure.js';
 import { why } from '../science.js';
 import { ANALYZABLE, POINTS, analyze, interior, sampling } from '../technique.js';
 import { extract, grab, seek } from '../pose.js';
+import { NAMES } from '../howto.js';
+import { plainText } from '../data.js';
+import { howRow } from './howto.js';
 
 const items = (list) => h('ul', { class: 'bullets' }, list.map((text) => h('li', {}, text)));
 
@@ -136,4 +139,15 @@ export function render(root, ctx) {
       detail: ANALYZABLE.includes(g.id) ? 'Figura, errores y análisis de tu vídeo' : 'Figura, pasos y errores', onclick: () => ctx.go('guide', { id: g.id }) }))),
     h('ul', { class: 'list' }, row({ kind: 'k-food', title: 'Medir tu grasa corporal', detail: 'Dónde pasar la cinta y cálculo automático', onclick: () => ctx.go('bodyfat'), attrs: { id: 'go-bodyfat' } })));
   if (ctx.params.missing) add(root, empty('Aún no hay tutorial de ese ejercicio.'));
+  const list = h('ul', { class: 'list', id: 'all-exercises' });
+  const search = h('input', { type: 'search', id: 'how-search', placeholder: 'Buscar: sentadilla, curl…', 'aria-label': 'Buscar ejercicio' });
+  const paint = () => {
+    const q = plainText(search.value.trim());
+    const found = NAMES.filter((n) => plainText(n).includes(q)).sort((a, b) => a.localeCompare(b));
+    list.replaceChildren(...found.map((n) => howRow(ctx, { title: n })));
+    if (!found.length) list.replaceChildren(h('li', { class: 'row' }, h('div', { class: 'row-hit' }, 'No hay ninguno con ese nombre.')));
+  };
+  search.addEventListener('input', paint);
+  paint();
+  add(root, heading('Todos los ejercicios'), search, list);
 }

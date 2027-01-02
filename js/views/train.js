@@ -8,13 +8,14 @@ import { currentLimits, adaptMove } from '../adapt.js';
 import { plyoFor } from '../assess.js';
 import { why } from '../science.js';
 import { saveProfile } from './profile.js';
+import { howRow } from './howto.js';
 
 let tab = 'routines';
 let gen = null;
 
 const parseItems = (text) => { try { return JSON.parse(text).filter(Array.isArray); } catch { return []; } };
 const asPlan = (items) => items.map(([exercise, sets, reps]) => ({ exercise, sets, reps }));
-const itemRows = (items) => h('ul', { class: 'list' }, items.map(([name, sets, reps]) => row({ kind: 'k-gym', title: name, detail: `${sets} series de ${reps}` })));
+const itemRows = (ctx, items) => h('ul', { class: 'list' }, items.map(([name, sets, reps]) => howRow(ctx, { kind: 'k-gym', title: name, detail: `${sets} series de ${reps}` })));
 
 function editRoutine(ctx, draft) {
   const name = h('input', { id: 'routine-name', maxlength: '80', value: draft.name, placeholder: 'Pierna, Empuje…', oninput: () => { draft.name = name.value; } });
@@ -41,14 +42,14 @@ async function routines(root, ctx) {
   const own = (await ctx.list('routines')).sort((a, b) => a.name.localeCompare(b.name));
   const openRoutine = (r) => {
     const items = parseItems(r.items);
-    sheet(r.name, itemRows(items),
+    sheet(r.name, itemRows(ctx, items),
       h('button', { class: 'primary k-gym', onclick: () => startWorkout(ctx, r.name, asPlan(items)) }, 'Empezar'),
       h('div', { class: 'buttons' },
         h('button', { onclick: () => editRoutine(ctx, { ...r, items }) }, 'Editar'),
         h('button', { class: 'danger', onclick: async () => { if (confirm('¿Borrar esta rutina?')) { await ctx.remove(r.id); closeSheet(); ctx.render(); } } }, 'Borrar')));
   };
   const openProgram = (p) => sheet(p.name, h('p', { class: 'muted' }, p.note), p.days.map((d) => h('section', {},
-    h('h3', {}, d.name), itemRows(d.items),
+    h('h3', {}, d.name), itemRows(ctx, d.items),
     h('div', { class: 'buttons' },
       h('button', { class: 'solid k-gym', onclick: () => startWorkout(ctx, `${p.name}: ${d.name}`, asPlan(d.items)) }, 'Empezar'),
       h('button', { onclick: async () => { await ctx.save('routines', { name: `${p.name}: ${d.name}`, items: JSON.stringify(d.items) }); toast('Guardada en tus rutinas'); ctx.render(); } }, 'Guardar')))));
@@ -91,7 +92,7 @@ async function generate(root, ctx) {
   );
   if (gen.result) {
     add(root, 
-      h('ul', { class: 'list', id: 'generated' }, gen.result.map((x) => row({ kind: 'k-gym', title: x.exercise, detail: `${x.sets} series de ${x.reps}, ${MUSCLES[MUSCLE_OF[x.exercise]].toLowerCase()}` }))),
+      h('ul', { class: 'list', id: 'generated' }, gen.result.map((x) => howRow(ctx, { kind: 'k-gym', title: x.exercise, detail: `${x.sets} series de ${x.reps}, ${MUSCLES[MUSCLE_OF[x.exercise]].toLowerCase()}` }))),
       h('button', { class: 'primary k-gym', id: 'start-generated', onclick: () => startWorkout(ctx, 'Entreno generado', gen.result) }, 'Empezar'),
       h('button', { class: 'wide', onclick: () => { gen.seed++; make(); } }, 'Dame otro'));
   }
@@ -180,13 +181,13 @@ async function home(root, ctx) {
     const plyo = plyoFor({ profile: p, marks, checks });
     sheet('Pliometría', plyo.level
       ? [h('p', { class: 'muted' }, `Nivel ${plyo.level} de 3. Calienta 10 minutos y para si pierdes la técnica o duele.`),
-        h('ul', { class: 'list' }, plyo.items.map((i) => row({ kind: 'k-home', title: i.exercise, detail: `${i.sets} series de ${i.reps}` }))),
+        h('ul', { class: 'list' }, plyo.items.map((i) => howRow(ctx, { kind: 'k-home', title: i.exercise, detail: `${i.sets} series de ${i.reps}` }))),
         h('button', { class: 'primary k-home', id: 'start-plyo', onclick: () => { closeSheet(); startWorkout(ctx, 'Pliometría', plyo.items, plyo.basis); } }, 'Empezar')]
       : h('p', { id: 'plyo-why' }, plyo.why), why(plyo.basis.ids, plyo.basis.note, '¿En qué se basa?'));
   };
   const minutes = (c) => Math.round(circuitSteps(c).reduce((s, x) => s + x.seconds, 0) / 60);
   const open = (c) => sheet(c.name, h('p', { class: 'muted' }, `${c.rounds} vueltas, ${c.work} s de trabajo y ${c.rest} s de descanso.`),
-    h('ul', { class: 'list' }, safe(c).moves.map((m) => row({ kind: 'k-home', title: m }))),
+    h('ul', { class: 'list' }, safe(c).moves.map((m) => howRow(ctx, { kind: 'k-home', title: m }))),
     h('button', { class: 'primary k-home', id: 'start-circuit', onclick: () => ctx.go('player', { title: c.name, kind: 'home', steps: circuitSteps(safe(c)) }) }, 'Empezar'));
   add(root, 
     heading('Cronos'),

@@ -101,7 +101,7 @@ export function figure(guide) {
   const main = body('fig-main', guide.plate);
   const ghost = guide.wrong ? body('fig-wrong', null) : null;
   const scene = (guide.scene ?? []).map(([tag, attrs]) => svg(tag, { class: 'scene', ...attrs }));
-  const root = svg('svg', { viewBox: guide.box ?? '0 0 200 200', class: 'figure', role: 'img', 'aria-label': `Figura de lado: ${guide.title}` }, ...scene, ghost?.el ?? [], main.el);
+  const root = svg('svg', { viewBox: guide.box ?? '0 0 200 200', class: guide.front ? 'figure front' : 'figure', role: 'img', 'aria-label': `Figura ${guide.front ? 'de frente' : 'de lado'}: ${guide.title}` }, ...scene, ghost?.el ?? [], main.el);
   if (ghost) ghost.el.setAttribute('display', 'none');
 
   const cycle = Boolean(guide.cycle);

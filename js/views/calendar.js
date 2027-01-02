@@ -9,6 +9,7 @@ import { currentLimits } from '../adapt.js';
 import { parseScreen } from '../assess.js';
 import { launch } from './workout.js';
 import { saveProfile } from './profile.js';
+import { named } from './howto.js';
 
 const KINDS = { gym: 'Fuerza', run: 'Correr', hyrox: 'HYROX', home: 'En casa' };
 const LETTERS = 'LMXJVSD';
@@ -68,7 +69,7 @@ export async function render(root, ctx) {
       acts.length > 0 && h('ul', { class: 'list' }, acts.map((a) => row({ kind: `k-${a.kind}`, title: name(a), detail: info(a) || KINDS[a.kind] }))),
       plan && h('section', { class: `block tagged k-${plan.kind}` }, h('h3', {}, ready.title), h('p', { class: 'muted' }, plan.label),
         plan.session.purpose && h('p', { class: 'small' }, plan.session.purpose),
-        h('ul', { class: 'plan-list', id: 'day-list' }, preview(ready).map((x) => h('li', {}, x))),
+        h('ul', { class: 'plan-list', id: 'day-list' }, preview(ready).map((x) => h('li', {}, named(ctx, x)))),
         h('button', { type: 'button', class: 'why', id: 'day-warmup', onclick: () => warmSheet(ctx, warm, begin) }, `Antes: calentamiento de ${warm.minutes} min`),
         h('button', { class: `primary k-${plan.kind}`, id: 'day-start', onclick: () => { closeSheet(); begin(); } }, iso === today ? 'Empezar' : 'Hacerla hoy'),
         iso >= today && (plan.session.items || plan.session.steps) && h('button', { type: 'button', class: 'wide', id: 'day-edit', onclick: () => { closeSheet(); ctx.go('adjust', { session: plan.session, date: iso, kind: plan.kind === 'gym' ? 'home' : plan.kind }); } }, 'Cambiar series, reps o minutos')),

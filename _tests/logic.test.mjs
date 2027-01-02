@@ -19,6 +19,9 @@ import * as AD from '../js/adjust.js';
 import { parseBackup, restoreBackup, describe } from '../js/backup.js';
 import { warmupFor } from '../js/warmup.js';
 import { standing, current } from '../js/levels.js';
+import { howto, findExercise } from '../js/howto.js';
+import { FIGURES } from '../js/poses.js';
+import { SPORTS } from '../js/marks.js';
 import { readFileSync } from 'node:fs';
 import { stamp } from '../_tools/release.mjs';
 
@@ -768,4 +771,27 @@ test('metas por niveles: dónde estás, mínimos, máximos y siguiente escalón'
   // Lo reciente manda; si no hay nada en 4 meses, vale lo último.
   assert.equal(current([{ date: '2026-01-01', value: 40 }, { date: '2026-12-01', value: 30 }], false, '2027-01-02').value, 30);
   assert.equal(current([{ date: '2025-01-01', value: 40 }], false, '2027-01-02').value, 40);
+});
+
+test('fichas: todos los ejercicios de la app tienen explicación, pasos, errores y figura válida', () => {
+  const names = new Set(EXERCISES.map((e) => e.name));
+  for (const p of PROGRAMS) for (const d of p.days) for (const [e] of d.items) names.add(e);
+  for (const c of CIRCUITS) for (const m of c.moves) names.add(m);
+  for (const s of SPORTS) names.add(s);
+  const legs = [{ area: 'rodilla_d', status: 'dolor' }];
+  for (const s of [{ type: 'series', kind: 'run', steps: [{ label: 'Serie 1 fuerte' }] }, { sport: 'walk' }, { type: 'sim' }, { type: 'casa', moves: ['Plancha', 'Salto lateral'] }]) {
+    for (const limits of [[], legs]) for (const equipment of ['', 'peso,banda']) for (const x of warmupFor(s, { limits, equipment }).steps) names.add(x.label);
+  }
+  for (const n of [...names, 'SkiErg 1000 m', 'Farmers Carry 200 m', 'Carrera 1 km', 'Remo 1000 m', 'Sentadilla 3×8']) {
+    const info = howto(n);
+    assert.ok(info, `sin ficha: ${n}`);
+    assert.ok(info.what && info.steps.length >= 3 && info.errors.length >= 2, `ficha incompleta: ${n}`);
+    assert.ok(info.figure === null || FIGURES[info.figure], `figura rota: ${n}`);
+  }
+  assert.equal(howto('Peso muerto rumano mancuernas 3×10').name, 'Peso muerto rumano mancuernas');
+  assert.equal(findExercise('Remontada'), null);
+  // Las figuras no giran por el camino largo: ningún ángulo salta más de media vuelta entre posturas.
+  for (const [id, f] of Object.entries(FIGURES)) f.frames.slice(1).forEach((frame, i) => {
+    for (const [k, v] of Object.entries(frame)) if (typeof v === 'number' && k !== 'curve') assert.ok(Math.abs(v - f.frames[i][k]) <= 200, `${id} ${k}`);
+  });
 });

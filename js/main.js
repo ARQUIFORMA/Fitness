@@ -47,6 +47,7 @@ const ctx = {
     view = name;
     ctx.params = params;
     closeSheet();
+    document.getElementById('howto')?.close();
     render();
     scrollTo(0, 0);
   },

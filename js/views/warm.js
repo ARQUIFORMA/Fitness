@@ -3,6 +3,7 @@ import { add, h, sheet, closeSheet } from '../ui.js';
 import { currentLimits } from '../adapt.js';
 import { why } from '../science.js';
 import { warmupFor } from '../warmup.js';
+import { named } from './howto.js';
 
 /** El calentamiento de una sesión para esta persona, hoy. */
 export function warmup(ctx, session, checks, { short = false } = {}) {
@@ -11,8 +12,8 @@ export function warmup(ctx, session, checks, { short = false } = {}) {
 }
 
 const length = (seconds) => (seconds >= 120 ? `${Math.round(seconds / 60)} min` : `${seconds} s`);
-const body = (warm) => [
-  h('ol', { class: 'plan-list warm-list' }, warm.steps.map((s) => h('li', {}, h('span', {}, s.label), ' ', h('span', { class: 'muted' }, length(s.seconds))))),
+const body = (ctx, warm) => [
+  h('ol', { class: 'plan-list warm-list' }, warm.steps.map((s) => h('li', {}, h('span', {}, named(ctx, s.label)), ' ', h('span', { class: 'muted' }, length(s.seconds))))),
   h('p', { class: 'muted small' }, warm.note),
   why(warm.ids, 'Primero subir pulsaciones, luego mover las zonas de hoy y ensayar el gesto. Los ejercicios y los segundos son criterio de entrenador.', '¿En qué se basa?'),
 ];
@@ -30,13 +31,13 @@ export function warmCard(ctx, warm, back, done) {
   const card = h('section', { class: 'block k-run tagged', id: 'warmup' });
   add(card, h('h3', {}, `Antes: calentamiento, ${warm.minutes} min`),
     h('button', { type: 'button', class: 'primary k-run', id: 'warmup-go', onclick: () => guided(ctx, warm, back) }, 'Hacerlo guiado'),
-    h('details', {}, h('summary', {}, 'Ver los ejercicios'), body(warm)),
+    h('details', {}, h('summary', {}, 'Ver los ejercicios'), body(ctx, warm)),
     done && h('button', { type: 'button', class: 'wide', id: 'warmup-done', onclick: () => { card.remove(); markWarm(ctx); done(); } }, 'Ya he calentado'));
   return card;
 }
 
 /** Lo mismo en un panel, desde la portada o el calendario. */
 export function warmSheet(ctx, warm, then) {
-  sheet(`Calentamiento, ${warm.minutes} min`, body(warm),
+  sheet(`Calentamiento, ${warm.minutes} min`, body(ctx, warm),
     h('button', { type: 'button', class: 'primary k-run', id: 'warmup-go', onclick: () => { closeSheet(); guided(ctx, warm, then); } }, 'Hacerlo guiado'));
 }
