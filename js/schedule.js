@@ -62,28 +62,46 @@ function pickPlan({ profile, marks, sets, checks, today, offset, monday, overrid
   const own = daysFor(profile, monday);
   const count = own.length;
   if (profile.hyrox_date >= today) {
-    const week = hyroxTraining({ date: profile.hyrox_date, days: count, today }).weeks[offset];
-    if (week) return { source: 'hyrox', label: 'De tu plan HYROX', days: own, sessions: week.sessions };
+    const { weeks } = hyroxTraining({ date: profile.hyrox_date, days: count, today });
+    const week = weeks[offset];
+    if (week) return { source: 'hyrox', label: 'De tu plan HYROX', days: own, sessions: week.sessions, number: week.n, total: weeks.length, focus: week.phase };
   }
   if (profile.run_date >= today && profile.run_ref_s) {
     const plan = runPlan({ distance: profile.run_distance, date: profile.run_date, days: count, today, refM: Number(profile.run_ref_m), refS: Number(profile.run_ref_s) });
     const week = plan.weeks[offset];
-    if (week) return { source: 'run', label: 'De tu plan de carrera', days: own, sessions: week.sessions };
+    if (week) return { source: 'run', label: 'De tu plan de carrera', days: own, sessions: week.sessions, number: week.n, total: plan.weeks.length, focus: week.phase };
   }
   const goal = marks.find((m) => m.role === 'goal');
   if (goal) {
     const days = override ? own : trainingDays(profile, goal.days);
-    const { sessions } = goalPlan(goal, allEntries(marks, sets), { days: days.length, today, offset });
-    if (sessions.length) return { source: 'goal', label: `Para tu objetivo de ${goal.exercise}`, days, sessions };
+    const { sessions, week, total, phase } = goalPlan(goal, allEntries(marks, sets), { days: days.length, today, offset });
+    if (sessions.length) return { source: 'goal', label: `Para tu objetivo de ${goal.exercise}`, days, sessions, number: week, total, focus: phase };
   }
   const tested = testPlan({ profile, marks, sets, checks, today, offset, count });
   if (tested) {
     const from = tested.starter ? 'Rutina de arranque para tu objetivo (haz el test para afinarla)' : profile.goal ? 'Según tu objetivo y tu test' : 'Según tu test';
     // La rutina de arranque va con pocas series: no se anuncia como semana exigente.
     const label = tested.focus && !tested.starter ? `${from}. Semana ${tested.cycle + 1} de 5: ${tested.focus}` : from;
-    return { source: 'test', label, days: own, sessions: tested.sessions, cycle: tested.cycle, focus: tested.focus, starter: tested.starter };
+    return { source: 'test', label, days: own, sessions: tested.sessions, cycle: tested.cycle ?? 0, focus: tested.focus, starter: tested.starter, number: (tested.cycle ?? 0) + 1, total: tested.cycle === undefined ? 1 : 5 };
   }
   return null;
+}
+
+/** El plan activo semana a semana: tras el test, las 5 del ciclo; sin test, las 4 que vienen; con fecha, lo que queda (hasta 12). */
+export function planBlock({ profile, marks = [], sets = [], checks = [], today = localDate() }) {
+  const first = activePlan({ profile, marks, sets, checks, today });
+  if (!first) return null;
+  const cycled = first.source === 'test' && !first.starter && first.total > 1;
+  const past = cycled ? first.cycle : 0;
+  const count = cycled ? 5 : first.starter ? 4 : Math.min(12, Math.max(1, first.total - first.number + 1));
+  const monday = weekDays(today)[0];
+  const weeks = [];
+  for (let offset = -past; offset < count - past; offset++) {
+    const plan = offset ? activePlan({ profile, marks, sets, checks, today, offset }) : first;
+    if (plan?.source !== first.source) break;
+    weeks.push({ ...plan, offset, monday: addDays(monday, 7 * offset) });
+  }
+  return { source: first.source, current: past, weeks };
 }
 
 /** Color de cada sesión según lo que se hace en ella. */

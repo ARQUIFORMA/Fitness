@@ -90,5 +90,6 @@ export function goalCard(ctx, plan, data) {
       : plan && name && h('p', { class: 'muted small' }, `Esta semana: ${weekSummary(plan.sessions)}.`),
     name && h('ul', { class: 'plan-list' }, progress(p.goal, data, p.unit || 'kg').map((x) => h('li', {}, x))),
     h('button', { type: 'button', class: 'primary', id: 'open-meta', onclick: () => ctx.go('meta') }, 'Ver hasta dónde puedo llegar'),
+    plan && h('button', { type: 'button', class: 'wide', id: 'goal-plan', onclick: () => ctx.go('plan') }, 'Ver mi plan semana a semana'),
     h('button', { type: 'button', class: 'wide', id: 'compare-goals', onclick: () => compare(ctx, data) }, 'Comparar y cambiar objetivo'))];
 }

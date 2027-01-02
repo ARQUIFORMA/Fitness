@@ -321,3 +321,22 @@ button.howq, span.howq { flex: none; display: inline-grid; place-items: center; 
 .moves li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .moves li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .moves li button { flex: none; min-height: 40px; padding: 4px 12px; font-size: 15px; font-weight: 500; }
+
+.planchart { display: flex; gap: 4px; overflow-x: auto; margin: 4px 0; }
+.planchart button { flex: 1 0 54px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0; padding: 6px 2px; border-radius: 12px; background: none; font-weight: 400; }
+.planchart button[aria-selected="true"] { background: var(--field); }
+.planchart .bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 120px; }
+.planchart .stack { display: flex; flex-direction: column-reverse; width: 22px; height: 100%; }
+.planchart .stack i { display: block; flex: none; width: 100%; background: var(--k-solid); }
+.planchart .stack i + i { border-bottom: 2px solid var(--surface); }
+.planchart .stack.did { width: 6px; }
+.planchart .stack.did i { background: var(--ink); border-radius: 3px; }
+.planchart b { font-size: 13px; white-space: nowrap; }
+.planchart small { min-height: 15px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.planlegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 4px 0; }
+.planlegend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--k-solid); }
+.planlegend .did::before { width: 4px; background: var(--ink); }
+.explained li { margin-bottom: 8px; }
+.explained li small { display: block; line-height: 1.35; }
+.planchart small.mins { min-height: 0; font-size: 11px; }
+button.wide + button.wide, button.primary + button.wide { margin-top: 8px; }

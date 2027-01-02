@@ -795,3 +795,20 @@ test('fichas: todos los ejercicios de la app tienen explicación, pasos, errores
     for (const [k, v] of Object.entries(frame)) if (typeof v === 'number' && k !== 'curve') assert.ok(Math.abs(v - f.frames[i][k]) <= 200, `${id} ${k}`);
   });
 });
+
+test('plan completo: 5 semanas tras el test, 4 sin él y hasta la fecha en HYROX', () => {
+  const today = '2027-01-02';
+  const marks = [{ exercise: 'Flexiones', metric: 'reps', reps: 20, date: '2026-12-21', note: S.TEST_NOTE, role: '' }];
+  const tested = sch.planBlock({ profile: { goal: 'atleta', days_week: 3, sex: 'h', birth_year: 1996 }, marks, today });
+  assert.equal(tested.weeks.length, 5);
+  assert.deepEqual(tested.weeks.map((w) => w.focus), S.WEEK_FOCUS);
+  assert.equal(tested.weeks[tested.current].offset, 0);
+  assert.equal(tested.weeks[tested.current].monday, '2026-12-28');
+  const starter = sch.planBlock({ profile: { goal: 'atleta', days_week: 3 }, today });
+  assert.deepEqual([starter.weeks.length, starter.current, starter.weeks[0].starter], [4, 0, true]);
+  const hyrox = sch.planBlock({ profile: { hyrox_date: '2027-03-01', days_week: 3 }, today });
+  assert.equal(hyrox.source, 'hyrox');
+  assert.equal(hyrox.weeks.length, 10);
+  assert.equal(hyrox.weeks.at(-1).focus, 'Descarga');
+  assert.equal(sch.planBlock({ profile: {}, today }), null);
+});

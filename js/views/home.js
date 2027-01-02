@@ -150,6 +150,7 @@ export async function render(root, ctx) {
       h('p', { class: 'muted small streak', id: 'streak' }, h('strong', {}, `Racha: ${streak.weeks} ${streak.weeks === 1 ? 'semana' : 'semanas'}. `), streakText),
       h('button', { class: 'wide', id: 'open-calendar', onclick: () => ctx.go('calendar') }, 'Ver calendario')),
     heading('Hoy toca'),
+    plan.week && h('button', { type: 'button', class: 'why', id: 'open-plan', onclick: () => ctx.go('plan') }, 'Ver el plan completo y el porqué de cada día'),
     plan.week && h('button', { type: 'button', class: 'why', id: 'week-days', onclick: () => daysSheet(ctx, { marks, sets, checks }) },
       `Esta semana: ${daysFor(p, weekDays(now)[0]).length} días. Cambiar`),
     h('section', { class: `block tagged ${plan.kind}`, id: 'today-card' }, h('h3', {}, plan.title), h('p', { class: 'muted' }, plan.detail),

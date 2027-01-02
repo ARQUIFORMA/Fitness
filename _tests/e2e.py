@@ -955,6 +955,21 @@ const decir = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak
         other.click("#sheet [aria-label=Cerrar]")
         step("test inicial: se retoma, puntúa, adapta el plan, saltos con base, dolor apuntado y saltos bloqueados")
 
+        nav(other, "home"); other.click("#open-plan")
+        tabs = other.locator("#plan-weeks [role=tab]")
+        expect(tabs).to_have_count(5)  # tras el test, el bloque de 5 semanas
+        expect(other.locator("[data-session]").first).to_contain_text("Por qué:")
+        shot(other, "60-plan", full=True)
+        tabs.last.click()
+        expect(tabs.last).to_have_attribute("aria-selected", "true")
+        expect(other.locator("#plan-summary")).to_contain_text("descarga")
+        shot(other, "61-plan-descarga")
+        other.locator("[data-session] button.exname").first.click()
+        expect(other.locator("#howto")).to_contain_text("Cómo se hace")
+        other.keyboard.press("Escape")
+        expect(other.locator("#howto")).to_have_count(0)
+        step("mi plan: las semanas en gráfico, cada día con su porqué y las fichas a un toque")
+
         nav(other, "home"); other.click("#free")
         add_exercise(other, "Press banca")
         mark_set(other, "Press banca", "40", "8")
